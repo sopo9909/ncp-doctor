@@ -4,8 +4,8 @@ import { registerSecret } from './redact.js';
 export class MissingCredentialsError extends Error {
   constructor(missing: string[]) {
     super(
-      `${missing.join(', ')} 환경 변수가 없습니다. NCP 서브 계정의 읽기 전용 API 키를 ` +
-        'NCP_ACCESS_KEY, NCP_SECRET_KEY 환경 변수로 설정하세요. (실계정 없이 보려면 --mock)',
+      `${missing.join(', ')}가 없습니다. \`ncp-doctor init\`으로 ~/.ncp-doctor/.env를 만든 뒤 읽기 전용 서브 계정 키를 넣거나, ` +
+        'NCP_ACCESS_KEY / NCP_SECRET_KEY 환경 변수를 설정하세요. 계정 없이 보려면 --mock.',
     );
     this.name = 'MissingCredentialsError';
   }

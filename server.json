@@ -1,0 +1,49 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.sopo9909/ncp-doctor",
+  "description": "Read-only Naver Cloud Platform cost and security audit.",
+  "title": "ncp-doctor",
+  "websiteUrl": "https://github.com/sopo9909/ncp-doctor",
+  "repository": {
+    "url": "https://github.com/sopo9909/ncp-doctor",
+    "source": "github"
+  },
+  "version": "0.1.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "https://registry.npmjs.org",
+      "identifier": "ncp-doctor-mcp",
+      "version": "0.1.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "NCP_ACCESS_KEY",
+          "description": "Read-only NCP sub-account access key",
+          "isRequired": true,
+          "isSecret": true
+        },
+        {
+          "name": "NCP_SECRET_KEY",
+          "description": "Read-only NCP sub-account secret key",
+          "isRequired": true,
+          "isSecret": true
+        },
+        {
+          "name": "NCP_REGION",
+          "description": "NCP region code (default KR)",
+          "isRequired": false,
+          "isSecret": false
+        },
+        {
+          "name": "NCP_DOCTOR_MOCK",
+          "description": "Set to 1 to run against bundled fixtures",
+          "isRequired": false,
+          "isSecret": false
+        }
+      ]
+    }
+  ]
+}

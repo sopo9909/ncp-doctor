@@ -16,8 +16,28 @@
   "bin": {
     "ncp-doctor-mcp": "./dist/index.js"
   },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./stdio": {
+      "types": "./dist/stdio.d.ts",
+      "import": "./dist/stdio.js"
+    },
+    "./server": {
+      "types": "./dist/server.d.ts",
+      "import": "./dist/server.js"
+    }
+  },
   "files": [
     "dist"
+  ],
+  "keywords": [
+    "mcp",
+    "ncp",
+    "naver-cloud",
+    "modelcontextprotocol"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json && chmod +x dist/index.js",

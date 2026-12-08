@@ -1,0 +1,51 @@
+{
+  "mcpb_version": "0.3",
+  "name": "ncp-doctor",
+  "version": "0.1.0",
+  "description": "Read-only Naver Cloud Platform cost and security audit",
+  "author": {
+    "name": "sopo9909",
+    "url": "https://github.com/sopo9909/ncp-doctor"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sopo9909/ncp-doctor"
+  },
+  "server": {
+    "type": "node",
+    "entry_point": "server/index.js",
+    "mcp_config": {
+      "command": "npx",
+      "args": ["-y", "ncp-doctor-mcp"],
+      "env": {
+        "NCP_ACCESS_KEY": "${user_config.ncp_access_key}",
+        "NCP_SECRET_KEY": "${user_config.ncp_secret_key}",
+        "NCP_REGION": "${user_config.ncp_region}"
+      }
+    }
+  },
+  "user_config": {
+    "ncp_access_key": {
+      "type": "string",
+      "title": "NCP Access Key",
+      "description": "Read-only sub-account access key. Stored in the OS keychain. Never a main-account key.",
+      "sensitive": true,
+      "required": true
+    },
+    "ncp_secret_key": {
+      "type": "string",
+      "title": "NCP Secret Key",
+      "description": "Matching secret key. Stored in the OS keychain.",
+      "sensitive": true,
+      "required": true
+    },
+    "ncp_region": {
+      "type": "string",
+      "title": "Region",
+      "description": "NCP region code",
+      "default": "KR",
+      "required": false
+    }
+  }
+}

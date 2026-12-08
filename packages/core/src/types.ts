@@ -60,12 +60,20 @@ export interface Score {
   totalRules: number;
 }
 
+export interface AuditProgress {
+  current: number;
+  total: number;
+  ruleId: string;
+}
+
 export interface AuditReport {
   schemaVersion: 1;
   tool: { name: 'ncp-doctor'; version: string };
   generatedAt: string;
   region: string;
   mock: boolean;
+  /** True when every rule was skipped for 401/403 — the key is missing permission or invalid. */
+  authFailed: boolean;
   score: Score;
   summary: {
     findings: number;

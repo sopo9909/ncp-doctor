@@ -41,15 +41,39 @@ ncp-doctor 0.1.0 · 리전 KR · 2026-12-01T00:00:00.000Z  [목업 데이터 --m
 고치는 방법 보기: ncp-doctor explain <규칙 id> --mock   ·   리포트 저장: --markdown, --json
 ```
 
-**설치 없이 바로 실행:**
+**설치 한 줄** (Node 20+):
 
 ```bash
-NCP_ACCESS_KEY=... NCP_SECRET_KEY=... npx ncp-doctor audit
+npx ncp-doctor init && npx ncp-doctor audit --mock
 ```
 
-계정 없이 먼저 보고 싶다면 `npx ncp-doctor audit --mock`을 실행하세요.
+`init`이 `~/.ncp-doctor/.env`를 만듭니다. 읽기 전용 서브 계정 키를 넣고 `npx ncp-doctor audit`를 실행하세요. 키는 [서브 계정 가이드](https://guide.ncloud-docs.com/docs/identity-access-login-subaccount)에서 발급합니다. **채팅·git·mcp.json에 키를 넣지 마세요.**
 
-**Claude Desktop** (`claude_desktop_config.json`)
+npm에 아직 배포하기 전이면 이 저장소를 클론한 뒤:
+
+```bash
+npm install && npm run build
+node packages/cli/dist/index.js init
+node packages/cli/dist/index.js audit --mock
+```
+
+**Cursor** (`~/.cursor/mcp.json` 또는 `.cursor/mcp.json`) — `envFile`로 키를 읽습니다. GUI Cursor는 셸 환경 변수를 거의 물려주지 않습니다.
+
+```json
+{
+  "mcpServers": {
+    "ncp-doctor": {
+      "command": "npx",
+      "args": ["-y", "ncp-doctor-mcp"],
+      "envFile": "/Users/YOU/.ncp-doctor/.env"
+    }
+  }
+}
+```
+
+로컬 클론이면 `args`를 `["/ABS/PATH/ncp-doctor/packages/mcp/dist/index.js"]`, `command`를 `"node"`로 바꾸세요.
+
+**Claude Desktop** (`~/Library/Application Support/Claude/claude_desktop_config.json`)
 
 ```json
 {
@@ -58,8 +82,8 @@ NCP_ACCESS_KEY=... NCP_SECRET_KEY=... npx ncp-doctor audit
       "command": "npx",
       "args": ["-y", "ncp-doctor-mcp"],
       "env": {
-        "NCP_ACCESS_KEY": "읽기 전용 서브 계정의 Access Key",
-        "NCP_SECRET_KEY": "읽기 전용 서브 계정의 Secret Key",
+        "NCP_ACCESS_KEY": "",
+        "NCP_SECRET_KEY": "",
         "NCP_REGION": "KR"
       }
     }
@@ -67,25 +91,9 @@ NCP_ACCESS_KEY=... NCP_SECRET_KEY=... npx ncp-doctor audit
 }
 ```
 
-**Cursor** (`~/.cursor/mcp.json` 또는 프로젝트의 `.cursor/mcp.json`) — 키를 파일에 쓰지 않고 셸 환경 변수에서 읽습니다.
+키를 JSON에 넣어야 한다면 그 파일을 백업·git에 올리지 마세요. MCPB(`mcpb/manifest.json`)는 키를 OS 키체인에 넣습니다.
 
-```json
-{
-  "mcpServers": {
-    "ncp-doctor": {
-      "command": "npx",
-      "args": ["-y", "ncp-doctor-mcp"],
-      "env": {
-        "NCP_ACCESS_KEY": "${env:NCP_ACCESS_KEY}",
-        "NCP_SECRET_KEY": "${env:NCP_SECRET_KEY}",
-        "NCP_REGION": "KR"
-      }
-    }
-  }
-}
-```
-
-> 계정 없이 MCP 도구를 시험하려면 `env`에 `"NCP_DOCTOR_MOCK": "1"`을 넣으세요.
+> 계정 없이 MCP를 시험하려면 `env`에 `"NCP_DOCTOR_MOCK": "1"`을 넣으세요.
 
 ---
 
@@ -117,6 +125,8 @@ NCP_ACCESS_KEY=... NCP_SECRET_KEY=... npx ncp-doctor audit
 ## CLI
 
 ```bash
+npx ncp-doctor                        # 처음 안내
+npx ncp-doctor init                   # ~/.ncp-doctor/.env + Cursor 설정 예시
 npx ncp-doctor audit                  # 터미널 표 + 점수
 npx ncp-doctor audit --json           # JSON (다른 도구로 넘길 때)
 npx ncp-doctor audit --markdown > report.md
@@ -125,11 +135,12 @@ npx ncp-doctor audit --rule public-bucket acg-open-admin-port
 npx ncp-doctor audit --fail-under 70  # 종합 점수가 70 미만이면 종료 코드 1 (CI용)
 npx ncp-doctor explain acg-open-admin-port
 npx ncp-doctor rules
+npx ncp-doctor mcp                    # stdio MCP 서버 (Cursor·Claude가 붙음)
 ```
 
 | 환경 변수 | 설명 |
 | --- | --- |
-| `NCP_ACCESS_KEY`, `NCP_SECRET_KEY` | API 키. **이 두 환경 변수로만** 받습니다(명령행 인자로는 받지 않음). |
+| `NCP_ACCESS_KEY`, `NCP_SECRET_KEY` | API 키. 명령행 인자로는 받지 않습니다. 셸 환경 변수, `~/.ncp-doctor/.env`, 프로젝트 `.env` 순으로 읽습니다. |
 | `NCP_REGION` | 리전 코드, 기본 `KR` (`--region`으로도 지정 가능) |
 | `NCP_DOCTOR_MOCK=1` | 내장 목업 데이터로 실행 (`--mock`과 같음) |
 
@@ -137,13 +148,15 @@ npx ncp-doctor rules
 
 ## MCP 서버
 
-`ncp-doctor-mcp`는 stdio MCP 서버이고 도구 세 개를 제공합니다. 모든 도구에 `readOnlyHint: true`가 붙어 있습니다.
+`ncp-doctor-mcp`는 MCP 2025-11-25 스타일의 stdio 서버입니다. 도구·리소스·프롬프트가 있고, 도구는 `outputSchema` + `structuredContent`를 돌려줍니다. 모든 도구에 `readOnlyHint: true`가 붙어 있습니다.
 
-| 도구 | 설명 |
+| 종류 | 이름 |
 | --- | --- |
-| `ncp_cost_summary` | 마감된 최근 두 달의 서비스별 비용과 증감 |
-| `ncp_audit` | 전체 점검. `category`, `rules`, `format`(`json`·`markdown`) 지정 가능 |
-| `ncp_explain_finding` | 규칙 id 또는 발견 사항 id(`public-bucket/my-bucket`)의 위험과 고치는 방법 |
+| 도구 | `ncp_cost_summary`, `ncp_audit`, `ncp_explain_finding` |
+| 리소스 | `ncp-doctor://setup`, `ncp-doctor://rules`, `ncp-doctor://report/latest`, `ncp-doctor://finding/{id}` |
+| 프롬프트 | `audit-ncp-account`, `fix-critical-findings`, `explain-ncp-finding` |
+
+공식 레지스트리용 메타데이터는 [`server.json`](server.json)입니다. 아직 npm 배포 전이라 `npx -y ncp-doctor-mcp`는 클론 빌드 경로를 쓰세요.
 
 ## GitHub Action (주간 점검 → Slack)
 

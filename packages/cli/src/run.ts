@@ -15,14 +15,19 @@ import {
   type Env,
   type ObjectStorageReader,
 } from '@ncp-doctor/core';
+import { runInit } from './init.js';
 import { buildSlackPayload, isSlackWebhookUrl, postToSlack } from './slack.js';
 import { renderTable } from './table.js';
+import { WELCOME } from './welcome.js';
 
 export interface CliIo {
   env: Env;
   stdout: (text: string) => void;
   stderr: (text: string) => void;
   color?: boolean;
+  progress?: boolean;
+  cwd?: string;
+  home?: string;
   fetch?: typeof fetch;
   objectStorage?: ObjectStorageReader;
 }
@@ -52,16 +57,30 @@ function parseCategory(value: string): Category {
 
 /** Runs the CLI and returns the process exit code (0 ok, 1 below --fail-under, 2 usage/config error). */
 export async function run(argv: string[], io: CliIo): Promise<number> {
+  if (argv.length === 0) {
+    io.stdout(WELCOME);
+    return 0;
+  }
+
   let exitCode = 0;
   const program = new Command()
     .name('ncp-doctor')
     .description('Naver Cloud Platform 비용·보안 읽기 전용 점검 도구')
     .version(VERSION)
+    .helpOption('-h, --help', '도움말을 표시합니다')
     .exitOverride()
     .configureOutput({ writeOut: io.stdout, writeErr: io.stderr });
 
   const sessionFor = (opts: { mock?: boolean; region?: string }) =>
     createSession({ env: io.env, mock: opts.mock, region: opts.region, fetch: io.fetch, objectStorage: io.objectStorage });
+
+  program
+    .command('init')
+    .description('~/.ncp-doctor/.env 와 Cursor 설정 예시를 만듭니다')
+    .option('--force', '이미 있는 .env를 덮어씁니다')
+    .action((opts: { force?: boolean }) => {
+      runInit({ stdout: io.stdout, cwd: io.cwd, home: io.home }, { force: opts.force });
+    });
 
   program
     .command('audit')
@@ -76,11 +95,27 @@ export async function run(argv: string[], io: CliIo): Promise<number> {
     .action(async (opts: AuditOptions) => {
       if (opts.json && opts.markdown) throw new UsageError('--json과 --markdown은 함께 쓸 수 없습니다.');
       const session = sessionFor(opts);
-      const report = await runAudit({
-        ...session,
-        categories: opts.category ? [opts.category] : undefined,
-        ruleIds: opts.rule,
-      });
+      const report = await runAudit(
+        { ...session, categories: opts.category ? [opts.category] : undefined, ruleIds: opts.rule },
+        undefined,
+        {
+          onProgress: io.progress
+            ? (event) => io.stderr(`\r점검 중 ${event.current}/${event.total}  ${event.ruleId}   `)
+            : undefined,
+        },
+      );
+      if (io.progress) io.stderr('\n');
+
+      if (report.authFailed) {
+        io.stderr(
+          'ncp-doctor: API 키가 거부되었습니다. 모든 규칙이 권한 부족으로 건너뛰어졌습니다. ' +
+            '서브 계정의 조회 권한과 NCP_ACCESS_KEY를 확인하세요. (`ncp-doctor init`)\n',
+        );
+        if (opts.json) io.stdout(`${toJson(report)}\n`);
+        exitCode = 2;
+        return;
+      }
+
       if (opts.json) io.stdout(`${toJson(report)}\n`);
       else if (opts.markdown) io.stdout(toMarkdown(report));
       else io.stdout(renderTable(report, { color: io.color ?? false }));
@@ -123,6 +158,14 @@ export async function run(argv: string[], io: CliIo): Promise<number> {
     .description('점검 규칙 목록을 출력합니다')
     .action(() => {
       for (const r of ALL_RULES) io.stdout(`${r.id.padEnd(26)} ${r.category.padEnd(9)} ${r.severity.padEnd(9)} ${r.title}\n`);
+    });
+
+  program
+    .command('mcp')
+    .description('MCP 서버를 stdio로 실행합니다 (Claude Desktop · Cursor가 붙는 프로세스)')
+    .action(async () => {
+      const { startStdio } = await import('ncp-doctor-mcp/stdio');
+      await startStdio(io.env);
     });
 
   try {

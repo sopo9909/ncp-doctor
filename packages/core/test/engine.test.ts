@@ -27,6 +27,7 @@ describe('runAudit on the mock account', () => {
   it('finds every seeded problem and scores the account', async () => {
     const report = await runAudit(createMockSession());
     expect(report.mock).toBe(true);
+    expect(report.authFailed).toBe(false);
     expect(report.generatedAt).toBe(MOCK_NOW.toISOString());
     expect(report.results.every((r) => r.status === 'fail')).toBe(true);
     expect(report.summary.findings).toBe(12);
@@ -49,6 +50,27 @@ describe('runAudit on the mock account', () => {
     const spike = report.results.find((r) => r.rule.id === 'cost-spike')!;
     expect(spike.status).toBe('skipped');
     expect(spike.message).toMatch(/권한/);
+    expect(report.authFailed).toBe(false);
+  });
+
+  it('treats an all-skipped run as an auth failure, not a clean score', async () => {
+    const transport = new FixtureTransport(MOCK_FIXTURE_DIR, {
+      overrides: {
+        'vserver/getServerInstanceList': { $error: { status: 403, message: 'Permission Denied' } },
+        'vserver/getPublicIpInstanceList': { $error: { status: 403, message: 'Permission Denied' } },
+        'vserver/getBlockStorageInstanceList': { $error: { status: 403, message: 'Permission Denied' } },
+        'vserver/getBlockStorageSnapshotInstanceList': { $error: { status: 403, message: 'Permission Denied' } },
+        'vserver/getAccessControlGroupList': { $error: { status: 403, message: 'Permission Denied' } },
+        'billing/getProductDemandCostList': { $error: { status: 403, message: 'Permission Denied' } },
+        'objectstorage/buckets': { $error: { status: 403, message: 'Permission Denied' } },
+        'subaccount/sub-accounts': { $error: { status: 403, message: 'Permission Denied' } },
+        'cloudinsight/schema-system-list': { $error: { status: 403, message: 'Permission Denied' } },
+      },
+    });
+    const report = await runAudit({ transport, region: 'KR', now: MOCK_NOW, callerAccessKey: MOCK_CALLER_KEY, mock: true });
+    expect(report.authFailed).toBe(true);
+    expect(report.results.every((r) => r.status === 'skipped')).toBe(true);
+    expect(report.score.overall).toBeNull();
   });
 
   it('marks rules as error on unexpected failures with redacted messages', async () => {

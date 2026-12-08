@@ -34,15 +34,22 @@ ncp-doctor 0.1.0 · 리전 KR · 2026-12-01T00:00:00.000Z  [목업 데이터 --m
 종합 점수 37/100 (F)  ·  비용 66  ·  보안 8  ·  평가 규칙 10/10
 ```
 
-**Run without installing:**
+**One-liner** (Node 20+):
 
 ```bash
-NCP_ACCESS_KEY=... NCP_SECRET_KEY=... npx ncp-doctor audit
+npx ncp-doctor init && npx ncp-doctor audit --mock
 ```
 
-No account yet? Try `npx ncp-doctor audit --mock`.
+`init` writes `~/.ncp-doctor/.env`. Put a **read-only sub-account** key there, then `npx ncp-doctor audit`. Never paste keys into chat, git, or mcp.json.
 
-**Claude Desktop** (`claude_desktop_config.json`)
+Until the package is on npm, clone this repo:
+
+```bash
+npm install && npm run build
+node packages/cli/dist/index.js audit --mock
+```
+
+**Cursor** (`~/.cursor/mcp.json`) — use `envFile`. The GUI app usually does not inherit your shell env.
 
 ```json
 {
@@ -50,35 +57,15 @@ No account yet? Try `npx ncp-doctor audit --mock`.
     "ncp-doctor": {
       "command": "npx",
       "args": ["-y", "ncp-doctor-mcp"],
-      "env": {
-        "NCP_ACCESS_KEY": "access key of a read-only sub account",
-        "NCP_SECRET_KEY": "secret key of a read-only sub account",
-        "NCP_REGION": "KR"
-      }
+      "envFile": "/Users/YOU/.ncp-doctor/.env"
     }
   }
 }
 ```
 
-**Cursor** (`~/.cursor/mcp.json` or a project's `.cursor/mcp.json`) — reads the keys from your shell environment instead of storing them in the file.
+**Claude Desktop** — Settings config JSON, or the MCPB in `mcpb/manifest.json` (keys go in the OS keychain).
 
-```json
-{
-  "mcpServers": {
-    "ncp-doctor": {
-      "command": "npx",
-      "args": ["-y", "ncp-doctor-mcp"],
-      "env": {
-        "NCP_ACCESS_KEY": "${env:NCP_ACCESS_KEY}",
-        "NCP_SECRET_KEY": "${env:NCP_SECRET_KEY}",
-        "NCP_REGION": "KR"
-      }
-    }
-  }
-}
-```
-
-> To try the MCP tools without an account, add `"NCP_DOCTOR_MOCK": "1"` to `env`.
+> To try MCP without an account, set `"NCP_DOCTOR_MOCK": "1"`.
 
 ---
 

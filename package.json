@@ -22,8 +22,8 @@
     "node": ">=20"
   },
   "scripts": {
-    "build": "npm run build -w @ncp-doctor/core -w ncp-doctor -w ncp-doctor-mcp",
-    "typecheck": "npm run build -w @ncp-doctor/core && npm run typecheck -w @ncp-doctor/core -w ncp-doctor -w ncp-doctor-mcp && tsc -p tsconfig.test.json",
+    "build": "npm run build -w @ncp-doctor/core -w ncp-doctor-mcp -w ncp-doctor",
+    "typecheck": "npm run build -w @ncp-doctor/core -w ncp-doctor-mcp && npm run typecheck -w @ncp-doctor/core -w ncp-doctor-mcp -w ncp-doctor && tsc -p tsconfig.test.json",
     "test": "vitest run",
     "test:watch": "vitest",
     "audit:mock": "node packages/cli/dist/index.js audit --mock"

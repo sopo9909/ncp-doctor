@@ -22,3 +22,6 @@ export * from './rules/index.js';
 export * from './report/labels.js';
 export * from './report/json.js';
 export * from './report/markdown.js';
+export * from './report/compact.js';
+export * from './env-files.js';
+export * from './setup-guide.js';

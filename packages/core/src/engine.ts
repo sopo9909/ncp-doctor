@@ -5,7 +5,17 @@ import { safeErrorMessage } from './redact.js';
 import { ALL_RULES } from './rules/index.js';
 import { computeScore } from './score.js';
 import type { AuditSession } from './session.js';
-import type { AuditReport, Finding, Rule, RuleContext, RuleMeta, RuleResult, RuleStatus, Severity } from './types.js';
+import type {
+  AuditProgress,
+  AuditReport,
+  Finding,
+  Rule,
+  RuleContext,
+  RuleMeta,
+  RuleResult,
+  RuleStatus,
+  Severity,
+} from './types.js';
 import { VERSION } from './version.js';
 
 export function ruleMeta(rule: Rule): RuleMeta {
@@ -25,7 +35,15 @@ export function selectRules(session: Pick<AuditSession, 'categories' | 'ruleIds'
   );
 }
 
-export async function runAudit(session: AuditSession, rules: readonly Rule[] = ALL_RULES): Promise<AuditReport> {
+export interface RunAuditOptions {
+  onProgress?: (event: AuditProgress) => void | Promise<void>;
+}
+
+export async function runAudit(
+  session: AuditSession,
+  rules: readonly Rule[] = ALL_RULES,
+  options: RunAuditOptions = {},
+): Promise<AuditReport> {
   const ctx: RuleContext = {
     collector: new NcpCollector(session.transport, { region: session.region, now: session.now }),
     config: { ...DEFAULT_CONFIG, ...session.config },
@@ -34,8 +52,13 @@ export async function runAudit(session: AuditSession, rules: readonly Rule[] = A
     callerAccessKey: session.callerAccessKey,
   };
 
+  const selected = selectRules(session, rules);
   const results: RuleResult[] = [];
-  for (const rule of selectRules(session, rules)) results.push(await runRule(rule, ctx));
+  for (let i = 0; i < selected.length; i++) {
+    const rule = selected[i]!;
+    await options.onProgress?.({ current: i + 1, total: selected.length, ruleId: rule.id });
+    results.push(await runRule(rule, ctx));
+  }
 
   const bySeverity: Record<Severity, number> = { critical: 0, high: 0, medium: 0, low: 0 };
   const byStatus: Record<RuleStatus, number> = { pass: 0, fail: 0, skipped: 0, error: 0 };
@@ -50,6 +73,7 @@ export async function runAudit(session: AuditSession, rules: readonly Rule[] = A
     generatedAt: session.now.toISOString(),
     region: session.region,
     mock: session.mock,
+    authFailed: isAuthFailure(results),
     score: computeScore(results),
     summary: { findings: results.reduce((n, r) => n + r.findings.length, 0), bySeverity, byStatus },
     results,
@@ -78,4 +102,9 @@ async function runRule(rule: Rule, ctx: RuleContext): Promise<RuleResult> {
     }
     return { rule: meta, status: 'error', findings: [], message: safeErrorMessage(error) };
   }
+}
+
+/** Every rule was skipped for 401/403 — treat as a bad or under-privileged key, not a clean bill of health. */
+export function isAuthFailure(results: RuleResult[]): boolean {
+  return results.length > 0 && results.every((r) => r.status === 'skipped');
 }
