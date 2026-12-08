@@ -71,7 +71,7 @@ node packages/cli/dist/index.js audit --mock
 }
 ```
 
-로컬 클론이면 `args`를 `["/ABS/PATH/ncp-doctor/packages/mcp/dist/index.js"]`, `command`를 `"node"`로 바꾸세요.
+이 저장소에는 목업용 [`.cursor/mcp.json`](.cursor/mcp.json)이 들어 있습니다. `npm run build` 뒤 Cursor MCP 패널에서 ncp-doctor를 켜면 됩니다. 실계정은 `NCP_DOCTOR_MOCK`을 빼고 `envFile`로 `~/.ncp-doctor/.env`를 가리키세요.
 
 **Claude Desktop** (`~/Library/Application Support/Claude/claude_desktop_config.json`)
 
