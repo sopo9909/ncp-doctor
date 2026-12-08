@@ -1,0 +1,6 @@
+{
+  "description": "Synthetic NCP account used by --mock and unit tests. All identifiers are fake.",
+  "now": "2026-12-01T09:00:00+09:00",
+  "region": "KR",
+  "callerAccessKey": "MOCKROOTACCESSKEY000"
+}

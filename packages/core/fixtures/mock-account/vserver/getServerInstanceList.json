@@ -1,0 +1,74 @@
+{
+  "getServerInstanceListResponse": {
+    "totalRows": 4,
+    "serverInstanceList": [
+      {
+        "serverInstanceNo": "1000001",
+        "serverName": "web-01",
+        "cpuCount": 2,
+        "memorySize": 4294967296,
+        "platformType": { "code": "UBD64", "codeName": "Ubuntu Desktop 64 Bit" },
+        "publicIp": "101.79.0.10",
+        "privateIp": "10.0.1.10",
+        "serverInstanceStatus": { "code": "RUN", "codeName": "서버 RUN 상태" },
+        "serverInstanceStatusName": "running",
+        "createDate": "2025-02-10T10:00:00+0900",
+        "serverSpecCode": "s2-g3",
+        "regionCode": "KR",
+        "zoneCode": "KR-1",
+        "vpcNo": "5001"
+      },
+      {
+        "serverInstanceNo": "1000002",
+        "serverName": "batch-old",
+        "cpuCount": 8,
+        "memorySize": 34359738368,
+        "platformType": { "code": "LNX64", "codeName": "Linux 64 Bit" },
+        "publicIp": "",
+        "privateIp": "10.0.1.20",
+        "serverInstanceStatus": { "code": "RUN", "codeName": "서버 RUN 상태" },
+        "serverInstanceStatusName": "running",
+        "createDate": "2024-06-01T10:00:00+0900",
+        "serverSpecCode": "c8-g3",
+        "regionCode": "KR",
+        "zoneCode": "KR-1",
+        "vpcNo": "5001"
+      },
+      {
+        "serverInstanceNo": "1000003",
+        "serverName": "legacy-db",
+        "cpuCount": 4,
+        "memorySize": 17179869184,
+        "platformType": { "code": "LNX64", "codeName": "Linux 64 Bit" },
+        "publicIp": "",
+        "privateIp": "10.0.2.30",
+        "serverInstanceStatus": { "code": "RUN", "codeName": "서버 RUN 상태" },
+        "serverInstanceStatusName": "running",
+        "createDate": "2023-11-20T10:00:00+0900",
+        "serverSpecCode": "m4-g3",
+        "regionCode": "KR",
+        "zoneCode": "KR-2",
+        "vpcNo": "5001"
+      },
+      {
+        "serverInstanceNo": "1000004",
+        "serverName": "stopped-dev",
+        "cpuCount": 2,
+        "memorySize": 4294967296,
+        "platformType": { "code": "LNX64", "codeName": "Linux 64 Bit" },
+        "publicIp": "",
+        "privateIp": "10.0.3.40",
+        "serverInstanceStatus": { "code": "NSTOP", "codeName": "서버 정지 상태" },
+        "serverInstanceStatusName": "stopped",
+        "createDate": "2025-09-01T10:00:00+0900",
+        "serverSpecCode": "s2-g3",
+        "regionCode": "KR",
+        "zoneCode": "KR-1",
+        "vpcNo": "5001"
+      }
+    ],
+    "requestId": "00000000-0000-0000-0000-000000000001",
+    "returnCode": "0",
+    "returnMessage": "success"
+  }
+}

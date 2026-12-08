@@ -1,0 +1,29 @@
+{
+  "page": 0,
+  "totalPages": 1,
+  "totalItems": 2,
+  "hasPrevious": false,
+  "hasNext": false,
+  "isFirst": true,
+  "isLast": true,
+  "items": [
+    {
+      "subAccountId": "11111111-aaaa-bbbb-cccc-000000000001",
+      "subAccountNo": 1001,
+      "loginId": "deploy-bot",
+      "name": "deploy-bot",
+      "canAPIGatewayAccess": true,
+      "canConsoleAccess": false,
+      "active": true
+    },
+    {
+      "subAccountId": "11111111-aaaa-bbbb-cccc-000000000002",
+      "subAccountNo": 1002,
+      "loginId": "auditor",
+      "name": "auditor",
+      "canAPIGatewayAccess": true,
+      "canConsoleAccess": true,
+      "active": true
+    }
+  ]
+}

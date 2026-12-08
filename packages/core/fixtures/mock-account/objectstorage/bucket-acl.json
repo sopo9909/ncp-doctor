@@ -1,0 +1,15 @@
+{
+  "$variants": {
+    "bucket=public-assets": {
+      "grants": [
+        { "granteeType": "CanonicalUser", "granteeId": "owner-0001", "permission": "FULL_CONTROL" },
+        { "granteeType": "Group", "granteeUri": "http://acs.amazonaws.com/groups/global/AllUsers", "permission": "READ" }
+      ]
+    },
+    "bucket=private-logs": {
+      "grants": [
+        { "granteeType": "CanonicalUser", "granteeId": "owner-0001", "permission": "FULL_CONTROL" }
+      ]
+    }
+  }
+}

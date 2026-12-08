@@ -1,0 +1,81 @@
+import { NcpPermissionError } from './client/errors.js';
+import { NcpCollector } from './collector.js';
+import { DEFAULT_CONFIG } from './config.js';
+import { safeErrorMessage } from './redact.js';
+import { ALL_RULES } from './rules/index.js';
+import { computeScore } from './score.js';
+import type { AuditSession } from './session.js';
+import type { AuditReport, Finding, Rule, RuleContext, RuleMeta, RuleResult, RuleStatus, Severity } from './types.js';
+import { VERSION } from './version.js';
+
+export function ruleMeta(rule: Rule): RuleMeta {
+  const { id, category, severity, title, description, remediation } = rule;
+  return { id, category, severity, title, description, remediation };
+}
+
+export function selectRules(session: Pick<AuditSession, 'categories' | 'ruleIds'>, rules: readonly Rule[] = ALL_RULES): Rule[] {
+  if (session.ruleIds?.length) {
+    const unknown = session.ruleIds.filter((id) => !rules.some((r) => r.id === id));
+    if (unknown.length > 0) throw new Error(`알 수 없는 규칙 id: ${unknown.join(', ')}`);
+  }
+  return rules.filter(
+    (r) =>
+      (!session.categories?.length || session.categories.includes(r.category)) &&
+      (!session.ruleIds?.length || session.ruleIds.includes(r.id)),
+  );
+}
+
+export async function runAudit(session: AuditSession, rules: readonly Rule[] = ALL_RULES): Promise<AuditReport> {
+  const ctx: RuleContext = {
+    collector: new NcpCollector(session.transport, { region: session.region, now: session.now }),
+    config: { ...DEFAULT_CONFIG, ...session.config },
+    now: session.now,
+    region: session.region,
+    callerAccessKey: session.callerAccessKey,
+  };
+
+  const results: RuleResult[] = [];
+  for (const rule of selectRules(session, rules)) results.push(await runRule(rule, ctx));
+
+  const bySeverity: Record<Severity, number> = { critical: 0, high: 0, medium: 0, low: 0 };
+  const byStatus: Record<RuleStatus, number> = { pass: 0, fail: 0, skipped: 0, error: 0 };
+  for (const r of results) {
+    byStatus[r.status]++;
+    for (const f of r.findings) bySeverity[f.severity]++;
+  }
+
+  return {
+    schemaVersion: 1,
+    tool: { name: 'ncp-doctor', version: VERSION },
+    generatedAt: session.now.toISOString(),
+    region: session.region,
+    mock: session.mock,
+    score: computeScore(results),
+    summary: { findings: results.reduce((n, r) => n + r.findings.length, 0), bySeverity, byStatus },
+    results,
+  };
+}
+
+async function runRule(rule: Rule, ctx: RuleContext): Promise<RuleResult> {
+  const meta = ruleMeta(rule);
+  try {
+    const findings: Finding[] = (await rule.check(ctx)).map((f) => ({
+      ...f,
+      id: `${rule.id}/${f.resourceId}`,
+      ruleId: rule.id,
+      category: rule.category,
+      severity: rule.severity,
+    }));
+    return { rule: meta, status: findings.length > 0 ? 'fail' : 'pass', findings };
+  } catch (error) {
+    if (error instanceof NcpPermissionError) {
+      return {
+        rule: meta,
+        status: 'skipped',
+        findings: [],
+        message: `권한 부족으로 건너뜀 — 서브 계정에 조회 권한을 추가하세요. (${safeErrorMessage(error)})`,
+      };
+    }
+    return { rule: meta, status: 'error', findings: [], message: safeErrorMessage(error) };
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "getAccessControlGroupListResponse": {
+    "totalRows": 2,
+    "accessControlGroupList": [
+      {
+        "accessControlGroupNo": "101",
+        "accessControlGroupName": "web-acg",
+        "isDefault": false,
+        "vpcNo": "5001",
+        "accessControlGroupStatus": { "code": "RUN", "codeName": "run" },
+        "accessControlGroupDescription": "web servers"
+      },
+      {
+        "accessControlGroupNo": "102",
+        "accessControlGroupName": "ops-acg",
+        "isDefault": false,
+        "vpcNo": "5001",
+        "accessControlGroupStatus": { "code": "RUN", "codeName": "run" },
+        "accessControlGroupDescription": "temporary ops access"
+      }
+    ],
+    "requestId": "00000000-0000-0000-0000-000000000005",
+    "returnCode": "0",
+    "returnMessage": "success"
+  }
+}

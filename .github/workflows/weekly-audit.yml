@@ -1,0 +1,48 @@
+name: Weekly NCP audit
+
+on:
+  schedule:
+    # Every Monday 09:00 KST (00:00 UTC)
+    - cron: '0 0 * * 1'
+  workflow_dispatch:
+    inputs:
+      mock:
+        description: Run against the bundled mock account
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Build ncp-doctor from this repository
+        run: npm ci && npm run build
+
+      - name: Audit and report
+        id: doctor
+        uses: ./
+        with:
+          command: node packages/cli/dist/index.js
+          ncp-access-key: ${{ secrets.NCP_ACCESS_KEY }}
+          ncp-secret-key: ${{ secrets.NCP_SECRET_KEY }}
+          slack-webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}
+          region: ${{ vars.NCP_REGION || 'KR' }}
+          mock: ${{ github.event.inputs.mock || 'false' }}
+
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.doctor.outputs.report-path != ''
+        with:
+          name: ncp-doctor-report
+          path: ${{ steps.doctor.outputs.report-path }}
+          retention-days: 30

@@ -1,0 +1,34 @@
+{
+  "getBlockStorageSnapshotInstanceListResponse": {
+    "totalRows": 2,
+    "blockStorageSnapshotInstanceList": [
+      {
+        "blockStorageSnapshotInstanceNo": "4000001",
+        "blockStorageSnapshotName": "web-01-before-upgrade",
+        "blockStorageSnapshotVolumeSize": 53687091200,
+        "originalBlockStorageInstanceNo": "3000001",
+        "blockStorageSnapshotInstanceStatus": { "code": "CREAT", "codeName": "Snapshot CREATED state" },
+        "blockStorageSnapshotInstanceOperation": { "code": "NULL", "codeName": "Snapshot NULLOP" },
+        "blockStorageSnapshotInstanceStatusName": "created",
+        "createDate": "2026-03-15T10:00:00+0900",
+        "isEncryptedOriginalBlockStorageVolume": false,
+        "blockStorageSnapshotDescription": "pre-upgrade backup"
+      },
+      {
+        "blockStorageSnapshotInstanceNo": "4000002",
+        "blockStorageSnapshotName": "web-01-weekly",
+        "blockStorageSnapshotVolumeSize": 53687091200,
+        "originalBlockStorageInstanceNo": "3000001",
+        "blockStorageSnapshotInstanceStatus": { "code": "CREAT", "codeName": "Snapshot CREATED state" },
+        "blockStorageSnapshotInstanceOperation": { "code": "NULL", "codeName": "Snapshot NULLOP" },
+        "blockStorageSnapshotInstanceStatusName": "created",
+        "createDate": "2026-11-24T10:00:00+0900",
+        "isEncryptedOriginalBlockStorageVolume": false,
+        "blockStorageSnapshotDescription": "weekly"
+      }
+    ],
+    "requestId": "00000000-0000-0000-0000-000000000004",
+    "returnCode": "0",
+    "returnMessage": "success"
+  }
+}

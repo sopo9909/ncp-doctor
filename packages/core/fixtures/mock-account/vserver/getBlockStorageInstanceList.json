@@ -1,0 +1,44 @@
+{
+  "getBlockStorageInstanceListResponse": {
+    "totalRows": 2,
+    "blockStorageInstanceList": [
+      {
+        "blockStorageInstanceNo": "3000001",
+        "serverInstanceNo": "1000001",
+        "serverName": "web-01",
+        "blockStorageType": { "code": "BASIC", "codeName": "Basic BS" },
+        "blockStorageName": "web-01-root",
+        "blockStorageSize": 53687091200,
+        "deviceName": "/dev/xvda",
+        "blockStorageProductCode": "SPBSTBSTBS000006",
+        "blockStorageInstanceStatus": { "code": "ATTAC", "codeName": "Block storage ATTACHED state" },
+        "blockStorageInstanceOperation": { "code": "NULL", "codeName": "Block Storage NULLOP" },
+        "blockStorageInstanceStatusName": "attached",
+        "createDate": "2025-02-10T10:00:00+0900",
+        "blockStorageDiskType": { "code": "NET", "codeName": "Network storage" },
+        "blockStorageDiskDetailType": { "code": "SSD", "codeName": "SSD" },
+        "zoneCode": "KR-1"
+      },
+      {
+        "blockStorageInstanceNo": "3000002",
+        "serverInstanceNo": "",
+        "serverName": "",
+        "blockStorageType": { "code": "SVRBS", "codeName": "Server BS" },
+        "blockStorageName": "old-data-500g",
+        "blockStorageSize": 536870912000,
+        "deviceName": "",
+        "blockStorageProductCode": "SPBSTBSTAD000006",
+        "blockStorageInstanceStatus": { "code": "CREAT", "codeName": "Block storage CREATED state" },
+        "blockStorageInstanceOperation": { "code": "NULL", "codeName": "Block Storage NULLOP" },
+        "blockStorageInstanceStatusName": "detached",
+        "createDate": "2025-05-01T10:00:00+0900",
+        "blockStorageDiskType": { "code": "NET", "codeName": "Network storage" },
+        "blockStorageDiskDetailType": { "code": "HDD", "codeName": "HDD" },
+        "zoneCode": "KR-1"
+      }
+    ],
+    "requestId": "00000000-0000-0000-0000-000000000003",
+    "returnCode": "0",
+    "returnMessage": "success"
+  }
+}

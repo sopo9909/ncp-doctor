@@ -1,0 +1,31 @@
+{
+  "name": "ncp-doctor-mcp",
+  "version": "0.1.0",
+  "description": "MCP server exposing read-only Naver Cloud Platform cost & security audits",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sopo9909/ncp-doctor.git",
+    "directory": "packages/mcp"
+  },
+  "homepage": "https://github.com/sopo9909/ncp-doctor#readme",
+  "bugs": {
+    "url": "https://github.com/sopo9909/ncp-doctor/issues"
+  },
+  "type": "module",
+  "bin": {
+    "ncp-doctor-mcp": "./dist/index.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json && chmod +x dist/index.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@ncp-doctor/core": "0.1.0",
+    "zod": "^4.6.7"
+  }
+}

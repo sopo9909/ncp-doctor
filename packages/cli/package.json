@@ -1,0 +1,32 @@
+{
+  "name": "ncp-doctor",
+  "version": "0.1.0",
+  "description": "Read-only cost & security audit CLI for Naver Cloud Platform",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sopo9909/ncp-doctor.git",
+    "directory": "packages/cli"
+  },
+  "homepage": "https://github.com/sopo9909/ncp-doctor#readme",
+  "bugs": {
+    "url": "https://github.com/sopo9909/ncp-doctor/issues"
+  },
+  "type": "module",
+  "bin": {
+    "ncp-doctor": "./dist/index.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json && chmod +x dist/index.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@ncp-doctor/core": "0.1.0",
+    "cli-table3": "^0.6.5",
+    "commander": "^15.1.0",
+    "picocolors": "^1.1.1"
+  }
+}

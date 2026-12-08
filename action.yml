@@ -1,0 +1,87 @@
+name: ncp-doctor audit
+description: Read-only Naver Cloud Platform cost & security audit, with an optional Slack report
+author: ncp-doctor
+branding:
+  icon: activity
+  color: green
+
+inputs:
+  ncp-access-key:
+    description: NCP access key (use a read-only sub account; pass via secrets)
+    required: false
+  ncp-secret-key:
+    description: NCP secret key (pass via secrets)
+    required: false
+  slack-webhook-url:
+    description: Slack Incoming Webhook URL (pass via secrets). Leave empty to skip Slack.
+    required: false
+  region:
+    description: NCP region code
+    required: false
+    default: KR
+  fail-under:
+    description: Fail the step when the overall score is below this value (0-100). Empty disables.
+    required: false
+    default: ''
+  mock:
+    description: Run against the bundled mock account instead of NCP (for trying the action)
+    required: false
+    default: 'false'
+  command:
+    description: How to invoke the CLI. Defaults to the published npm package.
+    required: false
+    default: npx --yes ncp-doctor@latest
+
+outputs:
+  report-path:
+    description: Path of the generated markdown report
+    value: ${{ steps.audit.outputs.report-path }}
+  exit-code:
+    description: Exit code of `ncp-doctor audit` (0 ok, 1 below fail-under, 2 error)
+    value: ${{ steps.audit.outputs.exit-code }}
+
+runs:
+  using: composite
+  steps:
+    - name: Run ncp-doctor audit
+      id: audit
+      shell: bash
+      env:
+        NCP_ACCESS_KEY: ${{ inputs.ncp-access-key }}
+        NCP_SECRET_KEY: ${{ inputs.ncp-secret-key }}
+        NCP_REGION: ${{ inputs.region }}
+        NCP_DOCTOR_MOCK: ${{ inputs.mock == 'true' && '1' || '' }}
+        FAIL_UNDER: ${{ inputs.fail-under }}
+        CLI: ${{ inputs.command }}
+      run: |
+        set +e
+        report="${RUNNER_TEMP}/ncp-doctor-report.md"
+        args=(audit --markdown)
+        if [ -n "$FAIL_UNDER" ]; then args+=(--fail-under "$FAIL_UNDER"); fi
+        $CLI "${args[@]}" > "$report"
+        code=$?
+        set -e
+        echo "report-path=$report" >> "$GITHUB_OUTPUT"
+        echo "exit-code=$code" >> "$GITHUB_OUTPUT"
+        if [ -s "$report" ]; then cat "$report" >> "$GITHUB_STEP_SUMMARY"; fi
+        if [ "$code" -ge 2 ]; then
+          echo "::error::ncp-doctor audit failed (exit $code)"
+          exit "$code"
+        fi
+
+    - name: Send report to Slack
+      if: inputs.slack-webhook-url != '' && steps.audit.outputs.report-path != ''
+      shell: bash
+      env:
+        SLACK_WEBHOOK_URL: ${{ inputs.slack-webhook-url }}
+        CLI: ${{ inputs.command }}
+        REPORT: ${{ steps.audit.outputs.report-path }}
+        RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      run: $CLI slack "$REPORT" --report-url "$RUN_URL"
+
+    - name: Enforce fail-under
+      if: steps.audit.outputs.exit-code == '1'
+      shell: bash
+      run: |
+        echo "::error::ncp-doctor score is below fail-under (${{ inputs.fail-under }})"
+        exit 1

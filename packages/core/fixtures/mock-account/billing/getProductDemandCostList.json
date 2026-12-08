@@ -1,0 +1,18 @@
+{
+  "getProductDemandCostListResponse": {
+    "totalRows": 8,
+    "productDemandCostList": [
+      { "memberNo": "2760000", "demandMonth": "202610", "productDemandType": { "code": "SVR", "codeName": "Server", "regionCode": "KR" }, "useAmount": 300000, "demandAmount": 300000, "payCurrency": { "code": "KRW", "codeName": "South Korea Won" } },
+      { "memberNo": "2760000", "demandMonth": "202611", "productDemandType": { "code": "SVR", "codeName": "Server", "regionCode": "KR" }, "useAmount": 310000, "demandAmount": 310000, "payCurrency": { "code": "KRW", "codeName": "South Korea Won" } },
+      { "memberNo": "2760000", "demandMonth": "202610", "productDemandType": { "code": "NET_SVR", "codeName": "Network - Server&LoadBalancer", "regionCode": "KR" }, "useAmount": 20000, "demandAmount": 20000, "payCurrency": { "code": "KRW", "codeName": "South Korea Won" } },
+      { "memberNo": "2760000", "demandMonth": "202611", "productDemandType": { "code": "NET_SVR", "codeName": "Network - Server&LoadBalancer", "regionCode": "KR" }, "useAmount": 95000, "demandAmount": 95000, "payCurrency": { "code": "KRW", "codeName": "South Korea Won" } },
+      { "memberNo": "2760000", "demandMonth": "202610", "productDemandType": { "code": "OBJ", "codeName": "Object Storage", "regionCode": "KR" }, "useAmount": 5000, "demandAmount": 5000, "payCurrency": { "code": "KRW", "codeName": "South Korea Won" } },
+      { "memberNo": "2760000", "demandMonth": "202611", "productDemandType": { "code": "OBJ", "codeName": "Object Storage", "regionCode": "KR" }, "useAmount": 9000, "demandAmount": 9000, "payCurrency": { "code": "KRW", "codeName": "South Korea Won" } },
+      { "memberNo": "2760000", "demandMonth": "202610", "productDemandType": { "code": "BST", "codeName": "Block Storage", "regionCode": "KR" }, "useAmount": 42000, "demandAmount": 42000, "payCurrency": { "code": "KRW", "codeName": "South Korea Won" } },
+      { "memberNo": "2760000", "demandMonth": "202611", "productDemandType": { "code": "CDB_MYSQL", "codeName": "Cloud DB for MySQL", "regionCode": "KR" }, "useAmount": 120000, "demandAmount": 120000, "payCurrency": { "code": "KRW", "codeName": "South Korea Won" } }
+    ],
+    "requestId": "00000000-0000-0000-0000-000000000008",
+    "returnCode": "0",
+    "returnMessage": "success"
+  }
+}

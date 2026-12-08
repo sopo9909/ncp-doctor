@@ -1,0 +1,87 @@
+{
+  "$variants": {
+    "accessControlGroupNo=101": {
+      "getAccessControlGroupRuleListResponse": {
+        "totalRows": 3,
+        "accessControlGroupRuleList": [
+          {
+            "accessControlGroupNo": "101",
+            "protocolType": { "code": "TCP", "codeName": "tcp", "number": 6 },
+            "ipBlock": "0.0.0.0/0",
+            "accessControlGroupSequence": "",
+            "portRange": "443",
+            "accessControlGroupRuleType": { "code": "INBND", "codeName": "Inbound" },
+            "accessControlGroupRuleDescription": "https"
+          },
+          {
+            "accessControlGroupNo": "101",
+            "protocolType": { "code": "TCP", "codeName": "tcp", "number": 6 },
+            "ipBlock": "10.0.0.0/16",
+            "accessControlGroupSequence": "",
+            "portRange": "22",
+            "accessControlGroupRuleType": { "code": "INBND", "codeName": "Inbound" },
+            "accessControlGroupRuleDescription": "ssh from vpc"
+          },
+          {
+            "accessControlGroupNo": "101",
+            "protocolType": { "code": "TCP", "codeName": "tcp", "number": 6 },
+            "ipBlock": "0.0.0.0/0",
+            "accessControlGroupSequence": "",
+            "portRange": "1-65535",
+            "accessControlGroupRuleType": { "code": "OTBND", "codeName": "Outbound" },
+            "accessControlGroupRuleDescription": "egress"
+          }
+        ],
+        "requestId": "00000000-0000-0000-0000-000000000006",
+        "returnCode": "0",
+        "returnMessage": "success"
+      }
+    },
+    "accessControlGroupNo=102": {
+      "getAccessControlGroupRuleListResponse": {
+        "totalRows": 4,
+        "accessControlGroupRuleList": [
+          {
+            "accessControlGroupNo": "102",
+            "protocolType": { "code": "TCP", "codeName": "tcp", "number": 6 },
+            "ipBlock": "0.0.0.0/0",
+            "accessControlGroupSequence": "",
+            "portRange": "22",
+            "accessControlGroupRuleType": { "code": "INBND", "codeName": "Inbound" },
+            "accessControlGroupRuleDescription": "temp ssh"
+          },
+          {
+            "accessControlGroupNo": "102",
+            "protocolType": { "code": "TCP", "codeName": "tcp", "number": 6 },
+            "ipBlock": "0.0.0.0/0",
+            "accessControlGroupSequence": "",
+            "portRange": "3000-4000",
+            "accessControlGroupRuleType": { "code": "INBND", "codeName": "Inbound" },
+            "accessControlGroupRuleDescription": "rdp range"
+          },
+          {
+            "accessControlGroupNo": "102",
+            "protocolType": { "code": "TCP", "codeName": "tcp", "number": 6 },
+            "ipBlock": "0.0.0.0/0",
+            "accessControlGroupSequence": "",
+            "portRange": "8080",
+            "accessControlGroupRuleType": { "code": "INBND", "codeName": "Inbound" },
+            "accessControlGroupRuleDescription": "app"
+          },
+          {
+            "accessControlGroupNo": "102",
+            "protocolType": { "code": "ICMP", "codeName": "icmp", "number": 1 },
+            "ipBlock": "0.0.0.0/0",
+            "accessControlGroupSequence": "",
+            "portRange": "",
+            "accessControlGroupRuleType": { "code": "INBND", "codeName": "Inbound" },
+            "accessControlGroupRuleDescription": "ping"
+          }
+        ],
+        "requestId": "00000000-0000-0000-0000-000000000007",
+        "returnCode": "0",
+        "returnMessage": "success"
+      }
+    }
+  }
+}
