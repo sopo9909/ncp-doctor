@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <title>ncp-doctor diagrams</title>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --card: #1a2332;
+      --card-2: #151c28;
+      --line: #2a3648;
+      --text: #e6edf3;
+      --muted: #8b9bb4;
+      --green: #3dd68c;
+      --green-dim: #13261c;
+      --red: #ff6b6b;
+      --red-dim: #2a1518;
+      --yellow: #ffc14d;
+      --blue: #6cb6ff;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      background: #ffffff;
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", sans-serif;
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
+    }
+    .board {
+      display: none;
+      width: 960px;
+      background: var(--bg);
+      border-radius: 24px;
+      overflow: hidden;
+      position: relative;
+    }
+    body.show-how .board.how,
+    body.show-finds .board.finds,
+    body.show-score .board.score,
+    body.show-readonly .board.readonly,
+    body.show-terminal .board.terminal,
+    body.show-surfaces .board.surfaces,
+    body.show-how-en .board.how-en,
+    body.show-finds-en .board.finds-en,
+    body.show-score-en .board.score-en,
+    body.show-readonly-en .board.readonly-en,
+    body.show-terminal-en .board.terminal-en,
+    body.show-surfaces-en .board.surfaces-en { display: block; }
+
+    .how, .how-en { height: 280px; padding: 36px 32px; }
+    .how-row { display: flex; align-items: center; height: 100%; gap: 0; }
+    .step {
+      width: 268px; height: 208px; background: var(--card); border-radius: 18px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+    }
+    .step .num { font-size: 40px; font-weight: 700; letter-spacing: -1px; line-height: 1; margin-bottom: 18px; }
+    .step h3 { font-size: 20px; font-weight: 650; margin-bottom: 8px; }
+    .step p { font-size: 14px; color: var(--muted); }
+    .arrow { width: 62px; display: flex; align-items: center; justify-content: center; color: var(--green); font-size: 28px; }
+
+    .finds, .finds-en { height: 400px; padding: 24px; }
+    .finds-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; height: 100%; }
+    .col { background: var(--card); border-radius: 18px; padding: 24px 28px 20px; display: flex; flex-direction: column; }
+    .kicker { font-size: 12px; font-weight: 700; letter-spacing: 1.6px; margin-bottom: 6px; }
+    .col h3 { font-size: 22px; font-weight: 650; margin-bottom: 18px; }
+    .item { display: flex; align-items: center; justify-content: space-between; font-size: 15px; color: var(--muted); height: 36px; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .foot { margin-top: auto; font-size: 12px; color: var(--green); padding-top: 10px; }
+
+    .score, .score-en { height: 248px; padding: 32px 40px; }
+    .score .kicker { margin-bottom: 8px; }
+    .score h3 { font-size: 22px; font-weight: 650; margin-bottom: 6px; }
+    .score .sub { font-size: 14px; color: var(--muted); margin-bottom: 22px; }
+    .pills { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+    .pill { background: var(--card); border-radius: 14px; padding: 14px 18px; }
+    .pill .l { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+    .pill .v { font-size: 24px; font-weight: 700; }
+
+    .readonly, .readonly-en { height: 228px; padding: 32px 40px; }
+    .readonly .kicker { margin-bottom: 8px; }
+    .readonly h3 { font-size: 21px; font-weight: 650; margin-bottom: 20px; }
+    .rw { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .ok { background: var(--green-dim); border-radius: 14px; padding: 18px 22px; }
+    .no { background: var(--red-dim); border-radius: 14px; padding: 18px 22px; }
+    .ok h4 { color: var(--green); font-size: 16px; margin-bottom: 8px; }
+    .no h4 { color: var(--red); font-size: 16px; margin-bottom: 8px; }
+    .ok p, .no p { font-size: 14px; color: #b7c4d6; }
+
+    .surfaces, .surfaces-en { height: 240px; padding: 24px; }
+    .surf-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; height: 100%; }
+    .surf { background: var(--card); border-radius: 18px; padding: 24px; display: flex; flex-direction: column; }
+    .surf .icon { font-size: 28px; margin-bottom: 12px; }
+    .surf h3 { font-size: 18px; font-weight: 650; margin-bottom: 8px; }
+    .surf p { font-size: 14px; color: var(--muted); line-height: 1.45; }
+    .surf code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--green); }
+
+    .terminal, .terminal-en { height: 430px; padding: 0; background: transparent; border-radius: 16px; }
+    .window {
+      width: 960px; height: 430px; background: #0d1117; border-radius: 16px;
+      border: 1px solid #30363d; overflow: hidden;
+      box-shadow: 0 24px 48px rgba(0,0,0,.28);
+    }
+    .chrome {
+      height: 40px; background: #161b22; display: flex; align-items: center; padding: 0 14px; gap: 8px;
+      border-bottom: 1px solid #30363d;
+    }
+    .traffic { width: 12px; height: 12px; border-radius: 50%; }
+    .t-r { background: #ff5f57; }
+    .t-y { background: #febc2e; }
+    .t-g { background: #28c840; }
+    .titlebar { flex: 1; text-align: center; font-size: 12px; color: #8b949e; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .term {
+      padding: 22px 26px 18px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, "Apple SD Gothic Neo", monospace;
+      font-size: 13.5px; line-height: 1.55; color: #c9d1d9;
+    }
+    .prompt { color: #3dd68c; }
+    .cmd { color: #e6edf3; }
+    .dim { color: #8b949e; }
+    .row { display: grid; grid-template-columns: 92px 220px 1fr; gap: 12px; padding: 3px 0; }
+    .sev { font-weight: 700; }
+    .c { color: #ff6b6b; }
+    .h { color: #ffc14d; }
+    .m { color: #6cb6ff; }
+    .l { color: #8b949e; }
+    .rule { color: #e6edf3; }
+    .scoreline {
+      margin-top: 16px; padding: 14px 16px; background: #161b22; border-radius: 10px;
+      display: flex; gap: 28px; align-items: baseline;
+    }
+    .scoreline .big { font-size: 22px; font-weight: 700; color: #ffc14d; }
+    .scoreline .meta { color: #8b949e; font-size: 13px; }
+    .hint { margin-top: 12px; color: #8b949e; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <section class="board how">
+    <div class="how-row">
+      <div class="step">
+        <div class="num" style="color:var(--green)">READ</div>
+        <h3>1. 읽기만 합니다</h3>
+        <p>쓰기 API는 호출 전에 차단</p>
+      </div>
+      <div class="arrow">→</div>
+      <div class="step">
+        <div class="num" style="color:var(--blue)">10</div>
+        <h3>2. 규칙으로 찾습니다</h3>
+        <p>비용 낭비 5 · 보안 구멍 5</p>
+      </div>
+      <div class="arrow">→</div>
+      <div class="step">
+        <div class="num" style="color:var(--yellow)">37</div>
+        <h3>3. 점수와 고칠 점</h3>
+        <p>비용 66 · 보안 8 · 등급 F</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="board how-en">
+    <div class="how-row">
+      <div class="step">
+        <div class="num" style="color:var(--green)">READ</div>
+        <h3>1. Read only</h3>
+        <p>Write APIs blocked first</p>
+      </div>
+      <div class="arrow">→</div>
+      <div class="step">
+        <div class="num" style="color:var(--blue)">10</div>
+        <h3>2. Ten rules</h3>
+        <p>5 cost · 5 security</p>
+      </div>
+      <div class="arrow">→</div>
+      <div class="step">
+        <div class="num" style="color:var(--yellow)">37</div>
+        <h3>3. Score + fixes</h3>
+        <p>cost 66 · security 8 · F</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="board finds">
+    <div class="finds-grid">
+      <div class="col">
+        <div class="kicker" style="color:var(--yellow)">COST</div>
+        <h3>매달 새는 돈</h3>
+        <div class="item">놀고 있는 서버 · CPU 5% 미만 <span class="dot" style="background:#ffc14d"></span></div>
+        <div class="item">연결 안 된 공인 IP <span class="dot" style="background:#8b9bb4"></span></div>
+        <div class="item">서버에서 떨어진 블록 스토리지 <span class="dot" style="background:#ffc14d"></span></div>
+        <div class="item">90일 넘은 스냅샷 <span class="dot" style="background:#8b9bb4"></span></div>
+        <div class="item">서비스 비용이 전월보다 급증 <span class="dot" style="background:#ff6b6b"></span></div>
+        <div class="foot">목업 계정 기준 · 점수는 심각도만큼 깎입니다</div>
+      </div>
+      <div class="col">
+        <div class="kicker" style="color:var(--red)">SECURITY</div>
+        <h3>열려 있는 구멍</h3>
+        <div class="item">SSH·RDP를 0.0.0.0/0 에 연 ACG <span class="dot" style="background:#ff6b6b"></span></div>
+        <div class="item">누구나 읽는 Object Storage 버킷 <span class="dot" style="background:#ff6b6b"></span></div>
+        <div class="item">메인(루트) 계정 키로 점검 중 <span class="dot" style="background:#ff6b6b"></span></div>
+        <div class="item">90일 넘게 안 바꾼 API 키 <span class="dot" style="background:#ffc14d"></span></div>
+        <div class="item">모니터링이 꺼진 실행 중 서버 <span class="dot" style="background:#8b9bb4"></span></div>
+        <div class="foot">고치는 방법은 각 규칙에 적혀 있습니다</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="board finds-en">
+    <div class="finds-grid">
+      <div class="col">
+        <div class="kicker" style="color:var(--yellow)">COST</div>
+        <h3>Money left on</h3>
+        <div class="item">Idle servers · CPU under 5% <span class="dot" style="background:#ffc14d"></span></div>
+        <div class="item">Public IPs attached to nothing <span class="dot" style="background:#8b9bb4"></span></div>
+        <div class="item">Detached block storage <span class="dot" style="background:#ffc14d"></span></div>
+        <div class="item">Snapshots older than 90 days <span class="dot" style="background:#8b9bb4"></span></div>
+        <div class="item">Per-service month-over-month spike <span class="dot" style="background:#ff6b6b"></span></div>
+        <div class="foot">From the mock account · score drops by severity</div>
+      </div>
+      <div class="col">
+        <div class="kicker" style="color:var(--red)">SECURITY</div>
+        <h3>Doors left open</h3>
+        <div class="item">SSH/RDP open to 0.0.0.0/0 <span class="dot" style="background:#ff6b6b"></span></div>
+        <div class="item">Public Object Storage buckets <span class="dot" style="background:#ff6b6b"></span></div>
+        <div class="item">Main-account API key in use <span class="dot" style="background:#ff6b6b"></span></div>
+        <div class="item">API keys not rotated in 90 days <span class="dot" style="background:#ffc14d"></span></div>
+        <div class="item">Running servers with no metrics <span class="dot" style="background:#8b9bb4"></span></div>
+        <div class="foot">Every rule ships with a fix</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="board score">
+    <div class="kicker" style="color:var(--muted)">SCORING</div>
+    <h3>비용·보안 각 100점에서 깎습니다</h3>
+    <p class="sub">CRITICAL −25 · HIGH −10 · MEDIUM −5 · LOW −2 · 바닥 0 · 종합은 평균</p>
+    <div class="pills">
+      <div class="pill"><div class="l">비용</div><div class="v" style="color:var(--yellow)">66</div></div>
+      <div class="pill"><div class="l">보안</div><div class="v" style="color:var(--red)">8</div></div>
+      <div class="pill"><div class="l">종합</div><div class="v">37 / F</div></div>
+      <div class="pill"><div class="l">등급</div><div class="v" style="color:var(--green); font-size:16px; padding-top:6px">A90 B75 C60 D40 F</div></div>
+    </div>
+  </section>
+
+  <section class="board score-en">
+    <div class="kicker" style="color:var(--muted)">SCORING</div>
+    <h3>Each category starts at 100</h3>
+    <p class="sub">CRITICAL −25 · HIGH −10 · MEDIUM −5 · LOW −2 · floor 0 · overall is the average</p>
+    <div class="pills">
+      <div class="pill"><div class="l">cost</div><div class="v" style="color:var(--yellow)">66</div></div>
+      <div class="pill"><div class="l">security</div><div class="v" style="color:var(--red)">8</div></div>
+      <div class="pill"><div class="l">overall</div><div class="v">37 / F</div></div>
+      <div class="pill"><div class="l">grades</div><div class="v" style="color:var(--green); font-size:16px; padding-top:6px">A90 B75 C60 D40 F</div></div>
+    </div>
+  </section>
+
+  <section class="board readonly">
+    <div class="kicker" style="color:var(--muted)">READ-ONLY GUARD</div>
+    <h3>NCP는 GET으로도 삭제됩니다. 그래서 이름까지 검사합니다.</h3>
+    <div class="rw">
+      <div class="ok">
+        <h4>허용</h4>
+        <p>get* · list* · Cloud Insight 조회 POST</p>
+      </div>
+      <div class="no">
+        <h4>차단 · 네트워크 전에 throw</h4>
+        <p>create* · delete* · terminate* · put*</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="board readonly-en">
+    <div class="kicker" style="color:var(--muted)">READ-ONLY GUARD</div>
+    <h3>NCP can delete over GET. We check the action name.</h3>
+    <div class="rw">
+      <div class="ok">
+        <h4>Allowed</h4>
+        <p>get* · list* · Cloud Insight query POST</p>
+      </div>
+      <div class="no">
+        <h4>Blocked before the wire</h4>
+        <p>create* · delete* · terminate* · put*</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="board surfaces">
+    <div class="surf-grid">
+      <div class="surf">
+        <div class="icon">⌘</div>
+        <h3>CLI</h3>
+        <p>터미널에서 표와 점수를 봅니다.</p>
+        <code style="margin-top:auto">npx ncp-doctor audit</code>
+      </div>
+      <div class="surf">
+        <div class="icon">✦</div>
+        <h3>MCP</h3>
+        <p>Cursor·Claude에게 “계정 점검해 줘”라고 말합니다.</p>
+        <code style="margin-top:auto">ncp_audit · ncp_cost_summary</code>
+      </div>
+      <div class="surf">
+        <div class="icon">↻</div>
+        <h3>GitHub Action</h3>
+        <p>매주 월요일, 마크다운 리포트를 Slack으로.</p>
+        <code style="margin-top:auto">sopo9909/ncp-doctor@v0</code>
+      </div>
+    </div>
+  </section>
+
+  <section class="board surfaces-en">
+    <div class="surf-grid">
+      <div class="surf">
+        <div class="icon">⌘</div>
+        <h3>CLI</h3>
+        <p>Tables and a score in your terminal.</p>
+        <code style="margin-top:auto">npx ncp-doctor audit</code>
+      </div>
+      <div class="surf">
+        <div class="icon">✦</div>
+        <h3>MCP</h3>
+        <p>Ask Cursor or Claude to audit the account.</p>
+        <code style="margin-top:auto">ncp_audit · ncp_cost_summary</code>
+      </div>
+      <div class="surf">
+        <div class="icon">↻</div>
+        <h3>GitHub Action</h3>
+        <p>Every Monday, a markdown report to Slack.</p>
+        <code style="margin-top:auto">sopo9909/ncp-doctor@v0</code>
+      </div>
+    </div>
+  </section>
+
+  <section class="board terminal">
+    <div class="window">
+      <div class="chrome">
+        <div class="traffic t-r"></div>
+        <div class="traffic t-y"></div>
+        <div class="traffic t-g"></div>
+        <div class="titlebar">ncp-doctor audit — mock</div>
+      </div>
+      <div class="term">
+        <div><span class="prompt">$</span> <span class="cmd">npx ncp-doctor audit --mock</span></div>
+        <div class="dim" style="margin:10px 0 14px">ncp-doctor 0.1.0 · 리전 KR · 목업 데이터</div>
+        <div class="row"><span class="sev c">CRITICAL</span><span class="rule">acg-open-admin-port</span><span>SSH 22 · RDP 3389 → 0.0.0.0/0</span></div>
+        <div class="row"><span class="sev c">CRITICAL</span><span class="rule">public-bucket</span><span>public-assets · AllUsers:READ</span></div>
+        <div class="row"><span class="sev h">HIGH</span><span class="rule">cost-spike</span><span>Network 20,000원 → 95,000원 (+375%)</span></div>
+        <div class="row"><span class="sev h">HIGH</span><span class="rule">root-key-usage</span><span>지금 쓴 키가 메인 계정 키로 보입니다</span></div>
+        <div class="row"><span class="sev m">MEDIUM</span><span class="rule">idle-server</span><span>batch-old · 7일 평균 CPU 1.2%</span></div>
+        <div class="row"><span class="sev m">MEDIUM</span><span class="rule">unattached-block-storage</span><span>old-data-500g · 500GB HDD 미연결</span></div>
+        <div class="row"><span class="sev l">LOW</span><span class="rule">old-snapshot</span><span>web-01-before-upgrade · 260일</span></div>
+        <div class="dim" style="margin-top:8px">… 발견 사항 12건 중 일부</div>
+        <div class="scoreline">
+          <div class="big">37 / 100  F</div>
+          <div class="meta">비용 66</div>
+          <div class="meta">보안 8</div>
+          <div class="meta">규칙 10/10</div>
+        </div>
+        <div class="hint">고치는 방법: ncp-doctor explain acg-open-admin-port --mock</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="board terminal-en">
+    <div class="window">
+      <div class="chrome">
+        <div class="traffic t-r"></div>
+        <div class="traffic t-y"></div>
+        <div class="traffic t-g"></div>
+        <div class="titlebar">ncp-doctor audit — mock</div>
+      </div>
+      <div class="term">
+        <div><span class="prompt">$</span> <span class="cmd">npx ncp-doctor audit --mock</span></div>
+        <div class="dim" style="margin:10px 0 14px">ncp-doctor 0.1.0 · region KR · mock data</div>
+        <div class="row"><span class="sev c">CRITICAL</span><span class="rule">acg-open-admin-port</span><span>SSH 22 · RDP 3389 → 0.0.0.0/0</span></div>
+        <div class="row"><span class="sev c">CRITICAL</span><span class="rule">public-bucket</span><span>public-assets · AllUsers:READ</span></div>
+        <div class="row"><span class="sev h">HIGH</span><span class="rule">cost-spike</span><span>Network 20,000 → 95,000 KRW (+375%)</span></div>
+        <div class="row"><span class="sev h">HIGH</span><span class="rule">root-key-usage</span><span>Caller key looks like the main-account key</span></div>
+        <div class="row"><span class="sev m">MEDIUM</span><span class="rule">idle-server</span><span>batch-old · 7-day avg CPU 1.2%</span></div>
+        <div class="row"><span class="sev m">MEDIUM</span><span class="rule">unattached-block-storage</span><span>old-data-500g · 500GB HDD detached</span></div>
+        <div class="row"><span class="sev l">LOW</span><span class="rule">old-snapshot</span><span>web-01-before-upgrade · 260 days</span></div>
+        <div class="dim" style="margin-top:8px">… 12 findings, truncated</div>
+        <div class="scoreline">
+          <div class="big">37 / 100  F</div>
+          <div class="meta">cost 66</div>
+          <div class="meta">security 8</div>
+          <div class="meta">rules 10/10</div>
+        </div>
+        <div class="hint">How to fix: ncp-doctor explain acg-open-admin-port --mock</div>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    const id = new URLSearchParams(location.search).get("id") || "how";
+    document.body.classList.add("show-" + id);
+    const map = {
+      how: [960, 280],
+      finds: [960, 400],
+      score: [960, 248],
+      readonly: [960, 228],
+      surfaces: [960, 240],
+      terminal: [960, 430],
+      "how-en": [960, 280],
+      "finds-en": [960, 400],
+      "score-en": [960, 248],
+      "readonly-en": [960, 228],
+      "surfaces-en": [960, 240],
+      "terminal-en": [960, 430],
+    };
+    const size = map[id] || [960, 280];
+    document.documentElement.style.width = size[0] + "px";
+    document.body.style.width = size[0] + "px";
+    document.body.style.height = size[1] + "px";
+    document.body.style.background = id.startsWith("terminal") ? "transparent" : "#0f1419";
+  </script>
+</body>
+</html>

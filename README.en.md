@@ -1,138 +1,188 @@
-# ncp-doctor
+<p align="center">
+  <img src="docs/assets/ncp-doctor-logo.jpg" width="120" height="120" alt="ncp-doctor">
+</p>
 
-[한국어](./README.md)
+<h1 align="center">ncp-doctor</h1>
 
-A **read-only** cost and security doctor for Naver Cloud Platform (NCP). It finds wasted spend and security risks, scores the account, and tells you how to fix each finding. Use it as a CLI, as an MCP server (Claude Desktop, Cursor), or as a GitHub Action.
+<p align="center">
+  <b>A stethoscope for your NCP account. Not a scalpel.</b><br>
+  Read-only cost and security checks, a score, and a fix for each finding.
+</p>
 
-> Report text is in Korean (the primary audience); rule ids, JSON fields and this README are in English.
+<p align="center">
+  <a href="README.md">한국어</a>
+  ·
+  <a href="#30-seconds">Install</a>
+  ·
+  <a href="#where-it-runs">CLI · MCP · Action</a>
+</p>
 
-```text
-$ npx ncp-doctor audit --mock
+<p align="center">
+  <a href="https://github.com/sopo9909/ncp-doctor/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/sopo9909/ncp-doctor/actions/workflows/ci.yml/badge.svg"></a>
+  <img alt="license" src="https://img.shields.io/badge/license-MIT-1D4ED8">
+  <img alt="node" src="https://img.shields.io/badge/node-%3E%3D20-339933">
+  <img alt="readonly" src="https://img.shields.io/badge/NCP-read--only-3DD68C">
+  <img alt="MCP" src="https://img.shields.io/badge/MCP-2025--11-6CB6FF">
+</p>
 
-ncp-doctor 0.1.0 · 리전 KR · 2026-12-01T00:00:00.000Z  [목업 데이터 --mock]
+<p align="center">
+  <img src="docs/assets/ncp-doctor-social.jpg" alt="Read Server, Storage, ACG — score 37/100 F" width="888">
+</p>
 
-(per-rule summary table omitted)
+<p align="center">
+  <img src="docs/assets/terminal-en.png" alt="npx ncp-doctor audit --mock — overall 37 F, cost 66, security 8" width="888">
+</p>
 
-발견 사항 12건
-┌──────────┬──────────────────────────┬──────────────────────────────┬────────────────────────────────────────────────────┐
-│ 심각도   │ 규칙                     │ 리소스                       │ 내용                                               │
-├──────────┼──────────────────────────┼──────────────────────────────┼────────────────────────────────────────────────────┤
-│ CRITICAL │ acg-open-admin-port      │ ops-acg (102:22:22)          │ TCP 22 규칙이 SSH(22)를 0.0.0.0/0에 공개합니다.    │
-├──────────┼──────────────────────────┼──────────────────────────────┼────────────────────────────────────────────────────┤
-│ CRITICAL │ public-bucket            │ public-assets                │ 버킷 ACL이 AllUsers:READ 권한을 공개하고 있습니다. │
-├──────────┼──────────────────────────┼──────────────────────────────┼────────────────────────────────────────────────────┤
-│ HIGH     │ cost-spike               │ Network -                    │ 20,000원 → 95,000원 (+375%)                        │
-│          │                          │ Server&LoadBalancer          │                                                    │
-│          │                          │ (NET_SVR)                    │                                                    │
-├──────────┼──────────────────────────┼──────────────────────────────┼────────────────────────────────────────────────────┤
-│ MEDIUM   │ idle-server              │ batch-old (1000002)          │ 최근 7일 평균 CPU 1.2% (기준 5% 미만)              │
-├──────────┼──────────────────────────┼──────────────────────────────┼────────────────────────────────────────────────────┤
-│ LOW      │ monitoring-disabled      │ legacy-db (1000003)          │ 최근 7일 동안 Cloud Insight 지표가 없습니다.       │
-└──────────┴──────────────────────────┴──────────────────────────────┴────────────────────────────────────────────────────┘
-(some rows omitted)
+> Report text is Korean (primary audience). Rule ids, JSON fields, and this README are English.
 
-종합 점수 37/100 (F)  ·  비용 66  ·  보안 8  ·  평가 규칙 10/10
-```
+## How it works
 
-**One-liner** (Node 20+):
+Nothing is mutated. It reads, runs ten rules, then returns a score and a fix.
+
+<p align="center">
+  <img src="docs/assets/how-en.png" alt="1 Read only → 2 Ten rules → 3 Score and fixes" width="888">
+</p>
+
+## What it finds
+
+The bundled mock account yields 3 CRITICAL · 3 HIGH · 3 MEDIUM · 3 LOW. Dot color is severity.
+
+<p align="center">
+  <img src="docs/assets/finds-en.png" alt="Five cost checks and five security checks" width="888">
+</p>
+
+| id | category | severity | one line |
+| --- | --- | --- | --- |
+| `idle-server` | cost | MEDIUM | Running server, 7-day avg CPU under 5% |
+| `unattached-public-ip` | cost | LOW | Public IP attached to nothing |
+| `unattached-block-storage` | cost | MEDIUM | Detached block storage |
+| `old-snapshot` | cost | LOW | Snapshot older than 90 days |
+| `cost-spike` | cost | HIGH | Per-service +50% and ≥ KRW 10,000 vs last month |
+| `acg-open-admin-port` | security | CRITICAL | SSH 22 / RDP 3389 open to `0.0.0.0/0` |
+| `public-bucket` | security | CRITICAL | Object Storage ACL is public |
+| `root-key-usage` | security | HIGH | Caller key looks like the main-account key |
+| `stale-api-key` | security | MEDIUM | Sub-account key not rotated in 90+ days |
+| `monitoring-disabled` | security | LOW | Running server with no Cloud Insight datapoints |
+
+`ncp-doctor explain acg-open-admin-port` prints the risk and the fix.
+
+<details>
+<summary>Heuristic rules — NCP has no field for these</summary>
+
+- `root-key-usage` compares the caller with every sub-account key; skipped without Sub Account read.
+- `stale-api-key` covers sub-account keys only (main-account key dates are not in the API).
+- `monitoring-disabled` treats “no CPU datapoints in Cloud Insight” as monitoring off.
+
+</details>
+
+## Scoring
+
+Cost and security each start at 100. Overall is the average. Rules skipped for missing permissions are excluded.
+
+<p align="center">
+  <img src="docs/assets/score-en.png" alt="cost 66, security 8, overall 37/F. CRITICAL -25 HIGH -10 MEDIUM -5 LOW -2" width="888">
+</p>
+
+## 30 seconds
+
+Node 20+. Not on npm yet — clone this repo.
 
 ```bash
-npx ncp-doctor init && npx ncp-doctor audit --mock
-```
-
-`init` writes `~/.ncp-doctor/.env`. Put a **read-only sub-account** key there, then `npx ncp-doctor audit`. Never paste keys into chat, git, or mcp.json.
-
-Until the package is on npm, clone this repo:
-
-```bash
+git clone https://github.com/sopo9909/ncp-doctor.git
+cd ncp-doctor
 npm install && npm run build
-node packages/cli/dist/index.js audit --mock
+npx ncp-doctor audit --mock
 ```
 
-**Cursor** (`~/.cursor/mcp.json`) — use `envFile`. The GUI app usually does not inherit your shell env.
+For a live account, use a **read-only sub-account** key. Never paste keys into chat, git, or mcp.json.
+
+```bash
+npx ncp-doctor init          # writes ~/.ncp-doctor/.env
+npx ncp-doctor audit
+```
+
+Keys are read from the environment, then `~/.ncp-doctor/.env`, then a project `.env`. Never from CLI flags.
+
+## Where it runs
+
+Same engine in the terminal, Cursor/Claude, and GitHub Actions.
+
+<p align="center">
+  <img src="docs/assets/surfaces-en.png" alt="CLI, MCP, GitHub Action" width="888">
+</p>
+
+```bash
+npx ncp-doctor audit
+npx ncp-doctor audit --json
+npx ncp-doctor audit --markdown > report.md
+npx ncp-doctor audit --category security
+npx ncp-doctor audit --rule public-bucket acg-open-admin-port
+npx ncp-doctor audit --fail-under 70
+npx ncp-doctor explain acg-open-admin-port
+npx ncp-doctor rules
+npx ncp-doctor mcp
+```
+
+Exit codes: `0` ok · `1` below `--fail-under` · `2` config, permission, or network error.
+
+| Variable | Meaning |
+| --- | --- |
+| `NCP_ACCESS_KEY`, `NCP_SECRET_KEY` | API keys. Never CLI flags. |
+| `NCP_REGION` | Default `KR` (or `--region`) |
+| `NCP_DOCTOR_MOCK=1` | Bundled mock account (same as `--mock`) |
+
+### Cursor
+
+The GUI app rarely inherits your shell env. Point `envFile` at `~/.ncp-doctor/.env` (`~/.cursor/mcp.json` or `.cursor/mcp.json`).
 
 ```json
 {
   "mcpServers": {
     "ncp-doctor": {
-      "command": "npx",
-      "args": ["-y", "ncp-doctor-mcp"],
+      "command": "node",
+      "args": ["/ABS/PATH/ncp-doctor/packages/mcp/dist/index.js"],
       "envFile": "/Users/YOU/.ncp-doctor/.env"
     }
   }
 }
 ```
 
-**Claude Desktop** — Settings config JSON, or the MCPB in `mcpb/manifest.json` (keys go in the OS keychain).
+This repo’s [`.cursor/mcp.json`](.cursor/mcp.json) is mock-mode. After `npm run build`, enable it in the MCP panel. Drop `NCP_DOCTOR_MOCK` for a live account.
 
-> To try MCP without an account, set `"NCP_DOCTOR_MOCK": "1"`.
+Try without an account: `"NCP_DOCTOR_MOCK": "1"`.
 
----
+<details>
+<summary>Claude Desktop JSON · MCPB</summary>
 
-## Rules
+`~/Library/Application Support/Claude/claude_desktop_config.json`
 
-| id | category | severity | what it checks |
-| --- | --- | --- | --- |
-| `idle-server` | cost | MEDIUM | Running server with average CPU below 5% over the last 7 days |
-| `unattached-public-ip` | cost | LOW | Public IP not assigned to any server |
-| `unattached-block-storage` | cost | MEDIUM | Detached block storage volume |
-| `old-snapshot` | cost | LOW | Snapshot older than 90 days |
-| `cost-spike` | cost | HIGH | Per-service month-over-month increase of 50%+ and at least KRW 10,000 (last two closed months) |
-| `acg-open-admin-port` | security | CRITICAL | ACG inbound rule exposing 22 (SSH) or 3389 (RDP), including port ranges, to `0.0.0.0/0` or `::/0` |
-| `public-bucket` | security | CRITICAL | Object Storage bucket ACL granting `AllUsers` or `AuthenticatedUsers` |
-| `root-key-usage` | security | HIGH | The audit key belongs to no sub account, so it is treated as a main-account key |
-| `stale-api-key` | security | MEDIUM | Active sub-account API key not rotated for 90+ days |
-| `monitoring-disabled` | security | LOW | Running server with no Cloud Insight datapoints in the last 7 days |
-
-`ncp-doctor rules` lists them; `ncp-doctor explain <id>` explains the risk and the fix.
-
-**Heuristic rules.** NCP has no API field that says "this is the main-account key" or "monitoring is on", so:
-
-- `root-key-usage` compares the caller key with every sub-account key; it is skipped without Sub Account read permission.
-- `stale-api-key` only covers sub-account keys, because main-account key creation dates aren't exposed by the API.
-- `monitoring-disabled` treats "no CPU datapoints in Cloud Insight" as monitoring being off.
-
-**Scoring.** Cost and security each start at 100 and lose points per finding by severity (CRITICAL 25, HIGH 10, MEDIUM 5, LOW 2; floor 0). The overall score is their average; grades are A (90+), B (75+), C (60+), D (40+), F. Rules skipped for missing permissions are excluded from the score and listed separately.
-
-## CLI
-
-```bash
-npx ncp-doctor audit                  # table + score
-npx ncp-doctor audit --json
-npx ncp-doctor audit --markdown > report.md
-npx ncp-doctor audit --category security
-npx ncp-doctor audit --rule public-bucket acg-open-admin-port
-npx ncp-doctor audit --fail-under 70  # exit 1 if the overall score is below 70
-npx ncp-doctor explain acg-open-admin-port
-npx ncp-doctor rules
+```json
+{
+  "mcpServers": {
+    "ncp-doctor": {
+      "command": "node",
+      "args": ["/ABS/PATH/ncp-doctor/packages/mcp/dist/index.js"],
+      "env": {
+        "NCP_ACCESS_KEY": "",
+        "NCP_SECRET_KEY": "",
+        "NCP_REGION": "KR"
+      }
+    }
+  }
+}
 ```
 
-| Variable | Meaning |
-| --- | --- |
-| `NCP_ACCESS_KEY`, `NCP_SECRET_KEY` | API keys. Read **only** from these variables, never from CLI flags. |
-| `NCP_REGION` | Region code, default `KR` (or `--region`) |
-| `NCP_DOCTOR_MOCK=1` | Use the bundled mock account (same as `--mock`) |
+If keys must live in JSON, do not commit that file. The MCPB (`mcpb/manifest.json`) stores keys in the OS keychain.
 
-Exit codes: `0` ok, `1` below `--fail-under`, `2` configuration, permission or network error.
+</details>
 
-## MCP server
+Tools: `ncp_cost_summary`, `ncp_audit`, `ncp_explain_finding`. Resources: `ncp-doctor://setup`, `rules`, `report/latest`, `finding/{id}`. Prompts: `audit-ncp-account`, `fix-critical-findings`, `explain-ncp-finding`. Tools return `outputSchema` + `structuredContent` and are annotated `readOnlyHint: true`. Registry metadata: [`server.json`](server.json).
 
-`ncp-doctor-mcp` is a stdio MCP server with three tools, all annotated `readOnlyHint: true`.
+### GitHub Action → Slack
 
-| Tool | Description |
-| --- | --- |
-| `ncp_cost_summary` | Per-service cost of the last two closed months and the change |
-| `ncp_audit` | Full audit; optional `category`, `rules`, `format` (`json` or `markdown`) |
-| `ncp_explain_finding` | Risk and fix for a rule id or a finding id such as `public-bucket/my-bucket` |
+[`.github/workflows/weekly-audit.yml`](.github/workflows/weekly-audit.yml) runs every Monday 09:00 KST, posts markdown to a Slack Incoming Webhook, and keeps the report in the job summary and as an artifact.
 
-## GitHub Action (weekly audit to Slack)
-
-[`.github/workflows/weekly-audit.yml`](.github/workflows/weekly-audit.yml) runs every Monday at 09:00 KST, posts the markdown report to a Slack Incoming Webhook, and keeps it in the job summary and as an artifact. Add these repository secrets:
-
-- `NCP_ACCESS_KEY`, `NCP_SECRET_KEY`: read-only sub-account keys
-- `SLACK_WEBHOOK_URL`: `https://hooks.slack.com/services/...`
-
-From another repository, use the composite action:
+Secrets: `NCP_ACCESS_KEY`, `NCP_SECRET_KEY`, `SLACK_WEBHOOK_URL`.
 
 ```yaml
 - uses: sopo9909/ncp-doctor@v0
@@ -143,34 +193,38 @@ From another repository, use the composite action:
     fail-under: 60
 ```
 
-To send a report by hand: `SLACK_WEBHOOK_URL=... npx ncp-doctor slack report.md`. Reports longer than Slack's 12,000-character markdown-block limit are cut and end with a link to the full report.
+By hand: `SLACK_WEBHOOK_URL=… npx ncp-doctor slack report.md`. Reports over Slack’s 12,000-character markdown-block limit are truncated, with a link to the full file.
 
-## Safety
+## Read-only by construction
 
-- **Read-only by construction.** Every request must match an allow list. NCP action-style APIs perform create/delete calls over `GET`, so the check is on the **action name starting with `get`**, not the HTTP method. The only POST allowed is the Cloud Insight `data/query` read. The Object Storage client imports only `ListBuckets` and `GetBucketAcl`. Tests enforce both.
-- **Keys never printed.** Keys come only from `NCP_ACCESS_KEY` / `NCP_SECRET_KEY`. The credentials object shows `***` under `JSON.stringify`, `console.log` and string conversion, and every error message has key values and signature headers replaced with `***`. Sub-account keys are displayed masked (`ncp_****0001`). A test feeds error responses that echo the keys and checks they never reach stdout or stderr.
-- **Least privilege.** Use a dedicated sub account with view-only permissions for Server (VPC), Billing, Cloud Insight, Sub Account and Object Storage instead of the main-account key. Missing permissions only skip the affected rules.
+NCP action APIs can create and delete over `GET`. We check the **action name**, not the HTTP method, before anything hits the network.
+
+<p align="center">
+  <img src="docs/assets/readonly-en.png" alt="Allowed get, list, Cloud Insight query POST. Blocked create, delete, terminate, put" width="888">
+</p>
+
+- **Allow list.** The only POST is Cloud Insight `data/query`. Object Storage imports `ListBuckets` and `GetBucketAcl` only. Tests cover both.
+- **Keys never printed.** `JSON.stringify`, `console.log`, and errors show `***` for keys and signature headers. Sub-account keys display as `ncp_****0001`. A test feeds error bodies that echo the keys and asserts they never reach stdout or stderr.
+- **Least privilege.** Dedicated sub account, view-only: Server (VPC), Billing, Cloud Insight, Sub Account, Object Storage. Missing permissions skip only the affected rules.
 
 ## Development
 
-Mock fixtures that follow real NCP response shapes live in [`packages/core/fixtures/mock-account`](packages/core/fixtures/mock-account), so you can develop without an NCP account.
+Fixtures in [`packages/core/fixtures/mock-account`](packages/core/fixtures/mock-account) follow real NCP response shapes. No live account required.
 
 ```bash
-npm install
 npm test
-npm run build
 npm run typecheck
 npm run audit:mock
 ```
 
 ```text
-packages/core   @ncp-doctor/core  signing client (HMAC-SHA256, x-ncp-apigw-signature-v2), collector, rules, scoring, reports
-packages/cli    ncp-doctor        CLI
-packages/mcp    ncp-doctor-mcp    MCP server (@modelcontextprotocol/sdk)
+packages/core   @ncp-doctor/core   HMAC-SHA256 (x-ncp-apigw-signature-v2), collector, rules, scoring, reports
+packages/cli    ncp-doctor         CLI
+packages/mcp    ncp-doctor-mcp     MCP server
 ```
 
-To add a rule, create one `Rule` (id, category, severity, description, remediation, `check`) in `packages/core/src/rules/<id>.ts`, register it in `rules/index.ts`, and add `packages/core/test/rules/<id>.test.ts` plus fixtures.
+New rule: one `Rule` in `packages/core/src/rules/<id>.ts`, register in `rules/index.ts`, add `packages/core/test/rules/<id>.test.ts` plus fixtures.
 
 ## License
 
-MIT
+[MIT](LICENSE)
