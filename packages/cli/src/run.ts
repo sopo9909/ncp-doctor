@@ -5,6 +5,7 @@ import {
   CATEGORIES,
   createSession,
   explain,
+  isUnusableReport,
   MissingCredentialsError,
   runAudit,
   safeErrorMessage,
@@ -30,6 +31,8 @@ export interface CliIo {
   home?: string;
   fetch?: typeof fetch;
   objectStorage?: ObjectStorageReader;
+  attempts?: number;
+  retryDelayMs?: number;
 }
 
 class UsageError extends Error {}
@@ -72,11 +75,19 @@ export async function run(argv: string[], io: CliIo): Promise<number> {
     .configureOutput({ writeOut: io.stdout, writeErr: io.stderr });
 
   const sessionFor = (opts: { mock?: boolean; region?: string }) =>
-    createSession({ env: io.env, mock: opts.mock, region: opts.region, fetch: io.fetch, objectStorage: io.objectStorage });
+    createSession({
+      env: io.env,
+      mock: opts.mock,
+      region: opts.region,
+      fetch: io.fetch,
+      objectStorage: io.objectStorage,
+      attempts: io.attempts,
+      retryDelayMs: io.retryDelayMs,
+    });
 
   program
     .command('init')
-    .description('~/.ncp-doctor/.env 와 Cursor 설정 예시를 만듭니다')
+    .description('~/.ncp-doctor/.env 와 ~/.cursor/mcp.json 을 만듭니다')
     .option('--force', '이미 있는 .env를 덮어씁니다')
     .action((opts: { force?: boolean }) => {
       runInit({ stdout: io.stdout, cwd: io.cwd, home: io.home }, { force: opts.force });
@@ -106,19 +117,26 @@ export async function run(argv: string[], io: CliIo): Promise<number> {
       );
       if (io.progress) io.stderr('\n');
 
+      if (opts.json) io.stdout(`${toJson(report)}\n`);
+      else if (opts.markdown) io.stdout(toMarkdown(report));
+      else io.stdout(renderTable(report, { color: io.color ?? false }));
+
       if (report.authFailed) {
         io.stderr(
           'ncp-doctor: API 키가 거부되었습니다. 모든 규칙이 권한 부족으로 건너뛰어졌습니다. ' +
             '서브 계정의 조회 권한과 NCP_ACCESS_KEY를 확인하세요. (`ncp-doctor init`)\n',
         );
-        if (opts.json) io.stdout(`${toJson(report)}\n`);
         exitCode = 2;
         return;
       }
 
-      if (opts.json) io.stdout(`${toJson(report)}\n`);
-      else if (opts.markdown) io.stdout(toMarkdown(report));
-      else io.stdout(renderTable(report, { color: io.color ?? false }));
+      if (isUnusableReport(report.results)) {
+        io.stderr(
+          'ncp-doctor: 점검을 완료하지 못했습니다. 네트워크 또는 API 오류로 통과·실패를 판정한 규칙이 없습니다.\n',
+        );
+        exitCode = 2;
+        return;
+      }
 
       if (opts.failUnder !== undefined && (report.score.overall ?? 0) < opts.failUnder) {
         io.stderr(`종합 점수 ${report.score.overall ?? '-'}점이 기준 ${opts.failUnder}점보다 낮습니다.\n`);

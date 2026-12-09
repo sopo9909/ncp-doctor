@@ -31,6 +31,10 @@ export class Credentials {
     return this.#secretKey;
   }
 
+  matchesAccessKey(other: string): boolean {
+    return other === this.#accessKey;
+  }
+
   toJSON() {
     return { accessKey: '***', secretKey: '***' };
   }

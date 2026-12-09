@@ -49,7 +49,7 @@ export async function runAudit(
     config: { ...DEFAULT_CONFIG, ...session.config },
     now: session.now,
     region: session.region,
-    callerAccessKey: session.callerAccessKey,
+    matchesCallerAccessKey: session.matchesCallerAccessKey,
   };
 
   const selected = selectRules(session, rules);
@@ -107,4 +107,9 @@ async function runRule(rule: Rule, ctx: RuleContext): Promise<RuleResult> {
 /** Every rule was skipped for 401/403 — treat as a bad or under-privileged key, not a clean bill of health. */
 export function isAuthFailure(results: RuleResult[]): boolean {
   return results.length > 0 && results.every((r) => r.status === 'skipped');
+}
+
+/** No pass/fail rules ran — overall is null (all-error, all-skipped, or a mix of the two). */
+export function isUnusableReport(results: RuleResult[]): boolean {
+  return computeScore(results).overall === null;
 }

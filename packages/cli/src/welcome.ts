@@ -1,7 +1,7 @@
 export const WELCOME = `ncp-doctor — Naver Cloud Platform 비용·보안 읽기 전용 점검
 
 처음이라면
-  ncp-doctor init            키 파일과 Cursor 설정을 만듭니다
+  ncp-doctor init            ~/.ncp-doctor/.env 와 Cursor MCP 설정을 만듭니다
   ncp-doctor audit --mock    계정 없이 예시 점검을 봅니다
 
 실계정

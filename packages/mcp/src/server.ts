@@ -7,6 +7,8 @@ import {
   costSummary,
   createSession,
   explain,
+  isMockEnabled,
+  isUnusableReport,
   runAudit,
   safeErrorMessage,
   SETUP_MARKDOWN,
@@ -21,6 +23,8 @@ import { auditInput, commonInput, compactReportSchema, costSummarySchema, explai
 export interface ServerOptions {
   env?: Env;
   fetch?: typeof fetch;
+  attempts?: number;
+  retryDelayMs?: number;
 }
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true } as const;
@@ -64,9 +68,28 @@ export function createServer(options: ServerOptions = {}): McpServer {
   );
 
   let lastReport: AuditReport | undefined;
+  let lastReportContext: { mock: boolean; region: string } | undefined;
 
   const session = (input: { mock?: boolean; region?: string }) =>
-    createSession({ env, mock: input.mock, region: input.region, fetch: options.fetch });
+    createSession({
+      env,
+      mock: input.mock,
+      region: input.region,
+      fetch: options.fetch,
+      attempts: options.attempts,
+      retryDelayMs: options.retryDelayMs,
+    });
+
+  const requestedContext = (input: { mock?: boolean; region?: string }) => ({
+    mock: input.mock ?? isMockEnabled(env),
+    region: (input.region ?? env.NCP_REGION ?? 'KR').toUpperCase(),
+  });
+
+  const lastReportMatches = (input: { mock?: boolean; region?: string }) => {
+    if (!lastReport || !lastReportContext) return false;
+    const requested = requestedContext(input);
+    return requested.mock === lastReportContext.mock && requested.region === lastReportContext.region;
+  };
 
   const ruleIds = () => ALL_RULES.map((r) => r.id);
   const completeRuleId = (value: string) => ruleIds().filter((id) => id.startsWith(value));
@@ -270,6 +293,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
           },
         );
         lastReport = report;
+        lastReportContext = { mock: report.mock, region: report.region };
         if (server.isConnected()) server.sendResourceListChanged();
         const compact = compactReport(report);
         if (report.authFailed) {
@@ -278,6 +302,18 @@ export function createServer(options: ServerOptions = {}): McpServer {
               {
                 type: 'text' as const,
                 text: 'API 키가 거부되었습니다. 모든 규칙이 권한 부족으로 건너뛰어졌습니다. ncp-doctor://setup 을 읽고 키·권한을 확인하세요.',
+              },
+            ],
+            structuredContent: asStructured(compact),
+            isError: true,
+          };
+        }
+        if (isUnusableReport(report.results)) {
+          return {
+            content: [
+              {
+                type: 'text' as const,
+                text: '점검을 완료하지 못했습니다. 네트워크 또는 API 오류로 통과·실패를 판정한 규칙이 없습니다.',
               },
             ],
             structuredContent: asStructured(compact),
@@ -310,10 +346,11 @@ export function createServer(options: ServerOptions = {}): McpServer {
     },
     async (input) => {
       try {
-        let report: AuditReport | undefined = lastReport;
+        let report: AuditReport | undefined = lastReportMatches(input) ? lastReport : undefined;
         if (input.id.includes('/') && !report?.results.some((r) => r.findings.some((f) => f.id === input.id))) {
           report = await runAudit(session(input));
           lastReport = report;
+          lastReportContext = { mock: report.mock, region: report.region };
         }
         const text = explain(input.id, report);
         if (!text) {

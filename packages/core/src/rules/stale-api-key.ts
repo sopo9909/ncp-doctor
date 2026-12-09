@@ -1,5 +1,6 @@
 import type { FindingInput, Rule } from '../types.js';
 import { ageInDays, maskAccessKey, parseNcpDate } from '../util.js';
+import { keepGoing } from './helpers.js';
 
 export const staleApiKey: Rule = {
   id: 'stale-api-key',
@@ -11,8 +12,8 @@ export const staleApiKey: Rule = {
   remediation:
     '1) Sub Account > 해당 사용자 > Access Key에서 새 키를 발급합니다(서브 계정당 키 2개까지 보유 가능).\n2) 키를 쓰는 애플리케이션·CI 시크릿을 새 키로 바꿉니다.\n3) 기존 키를 비활성화하고 문제없으면 삭제합니다.',
   async check(ctx) {
-    const out: FindingInput[] = [];
-    for (const account of await ctx.collector.subAccounts()) {
+    return keepGoing(await ctx.collector.subAccounts(), async (account) => {
+      const out: FindingInput[] = [];
       for (const key of await ctx.collector.accessKeys(account.subAccountId)) {
         if (key.active === false) continue;
         const created = parseNcpDate(key.createTime);
@@ -26,7 +27,7 @@ export const staleApiKey: Rule = {
           details: { subAccountId: account.subAccountId, accessKey: masked, ageDays, createTime: key.createTime },
         });
       }
-    }
-    return out;
+      return out;
+    });
   },
 };

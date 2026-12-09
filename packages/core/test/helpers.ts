@@ -26,7 +26,7 @@ export function ruleContext(
     config: { ...DEFAULT_CONFIG, ...options.config },
     now,
     region: 'KR',
-    callerAccessKey: options.callerAccessKey ?? MOCK_CALLER_KEY,
+    matchesCallerAccessKey: (k) => k === (options.callerAccessKey ?? MOCK_CALLER_KEY),
   };
 }
 

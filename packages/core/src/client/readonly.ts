@@ -18,8 +18,12 @@ interface AllowRule {
  * create/delete actions, so the action name itself must start with `get`.
  */
 const ALLOW_LIST: readonly AllowRule[] = [
-  { service: 'vserver', method: 'GET', path: /^\/vserver\/v2\/get[A-Z][A-Za-z]*$/ },
-  { service: 'billing', method: 'GET', path: /^\/billing\/v1\/cost\/get[A-Z][A-Za-z]*$/ },
+  {
+    service: 'vserver',
+    method: 'GET',
+    path: /^\/vserver\/v2\/get(ServerInstanceList|PublicIpInstanceList|BlockStorageInstanceList|BlockStorageSnapshotInstanceList|AccessControlGroupList|AccessControlGroupRuleList)$/,
+  },
+  { service: 'billing', method: 'GET', path: /^\/billing\/v1\/cost\/getProductDemandCostList$/ },
   { service: 'cloudinsight', method: 'GET', path: /^\/cw_fea\/real\/cw\/api\/schema\/system\/list$/ },
   // Cloud Insight data queries are POST but only read metric data.
   { service: 'cloudinsight', method: 'POST', path: /^\/cw_fea\/real\/cw\/api\/data\/query$/ },

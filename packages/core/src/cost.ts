@@ -31,7 +31,7 @@ export async function computeCostSummary(collector: NcpCollector, now: Date): Pr
   for (const row of rows) {
     const code = row.productDemandType?.code ?? 'UNKNOWN';
     const entry = byCode.get(code) ?? { name: row.productDemandType?.codeName ?? code, previous: 0, current: 0 };
-    const amount = Number(row.useAmount ?? row.demandAmount ?? 0);
+    const amount = Number(row.demandAmount ?? row.useAmount ?? 0);
     if (row.demandMonth === previousMonth) entry.previous += amount;
     else if (row.demandMonth === currentMonth) entry.current += amount;
     byCode.set(code, entry);

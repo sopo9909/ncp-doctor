@@ -20,8 +20,13 @@ export class NcpPermissionError extends NcpApiError {
 
 export function apiErrorFromResponse(status: number, body: unknown): NcpApiError {
   const { code, message } = extractError(body);
-  const Ctor = status === 401 || status === 403 ? NcpPermissionError : NcpApiError;
+  const Ctor = isPermissionFailure(status, code) ? NcpPermissionError : NcpApiError;
   return new Ctor(status, message ?? 'request failed', code);
+}
+
+function isPermissionFailure(status: number, code?: string): boolean {
+  if (status === 401 || status === 403) return true;
+  return code === '401' || code === '403' || code === '210';
 }
 
 function extractError(body: unknown): { code?: string; message?: string } {

@@ -1,6 +1,6 @@
-import type { FindingInput, Rule } from '../types.js';
-import { mapLimit } from '../util.js';
-import { isRunning } from './helpers.js';
+import type { Rule } from '../types.js';
+import { ageInDays, parseNcpDate } from '../util.js';
+import { isRunning, keepGoing } from './helpers.js';
 
 export const monitoringDisabled: Rule = {
   id: 'monitoring-disabled',
@@ -14,16 +14,19 @@ export const monitoringDisabled: Rule = {
   async check(ctx) {
     const servers = (await ctx.collector.servers()).filter(isRunning);
     const lookback = ctx.config.metricLookbackDays;
-    const findings = await mapLimit(servers, 5, async (server): Promise<FindingInput | null> => {
+    return keepGoing(servers, async (server) => {
+      const created = parseNcpDate(server.createDate);
+      if (created && ageInDays(created, ctx.now) < lookback) return [];
       const points = await ctx.collector.cpuSeries(server.serverInstanceNo, lookback);
-      if (points.length > 0) return null;
-      return {
-        resourceId: server.serverInstanceNo,
-        resourceName: server.serverName,
-        message: `최근 ${lookback}일 동안 Cloud Insight 지표가 없습니다.`,
-        details: { lookbackDays: lookback },
-      };
+      if (points.length > 0) return [];
+      return [
+        {
+          resourceId: server.serverInstanceNo,
+          resourceName: server.serverName,
+          message: `최근 ${lookback}일 동안 Cloud Insight 지표가 없습니다.`,
+          details: { lookbackDays: lookback },
+        },
+      ];
     });
-    return findings.filter((f): f is FindingInput => f !== null);
   },
 };

@@ -14,6 +14,8 @@ const allowed: NcpRequest[] = [
 ];
 
 const denied: NcpRequest[] = [
+  { service: 'vserver', method: 'GET', path: '/vserver/v2/getSomethingElse' },
+  { service: 'vserver', method: 'GET', path: '/vserver/v2/getServerPassword' },
   { service: 'vserver', method: 'GET', path: '/vserver/v2/createServerInstances' },
   { service: 'vserver', method: 'GET', path: '/vserver/v2/deleteBlockStorageInstances' },
   { service: 'vserver', method: 'GET', path: '/vserver/v2/terminateServerInstances' },

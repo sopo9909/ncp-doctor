@@ -1,8 +1,8 @@
 import type { FindingInput, Rule } from '../types.js';
+import { keepGoing } from './helpers.js';
 
 const ADMIN_PORTS = [22, 3389] as const;
 const WORLD_CIDRS = new Set(['0.0.0.0/0', '::/0']);
-const PORTED_PROTOCOLS = new Set(['TCP', 'UDP']);
 
 /** `portRange` is either a single port (`22`) or an inclusive range (`1-65535`). */
 export function portRangeIncludes(portRange: string | undefined, port: number): boolean {
@@ -24,14 +24,13 @@ export const acgOpenAdminPort: Rule = {
   remediation:
     '1) 콘솔 > Server > ACG에서 해당 규칙의 접근 소스를 회사·VPN 공인 IP(/32)로 좁힙니다.\n2) 가능하면 22/3389 규칙을 지우고 SSL VPN 또는 Bastion 서버를 통해서만 접속합니다.\n3) 비밀번호 로그인 대신 키 기반 인증을 사용합니다.',
   async check(ctx) {
-    const groups = await ctx.collector.accessControlGroups();
-    const out: FindingInput[] = [];
-    for (const group of groups) {
+    return keepGoing(await ctx.collector.accessControlGroups(), async (group) => {
+      const out: FindingInput[] = [];
       const rules = await ctx.collector.acgRules(group.accessControlGroupNo);
       for (const rule of rules) {
         if (rule.accessControlGroupRuleType?.code !== 'INBND') continue;
         if (!WORLD_CIDRS.has((rule.ipBlock ?? '').trim())) continue;
-        if (!PORTED_PROTOCOLS.has(rule.protocolType?.code ?? '')) continue;
+        if (rule.protocolType?.code !== 'TCP') continue;
         for (const port of ADMIN_PORTS) {
           if (!portRangeIncludes(rule.portRange, port)) continue;
           out.push({
@@ -49,7 +48,7 @@ export const acgOpenAdminPort: Rule = {
           });
         }
       }
-    }
-    return out;
+      return out;
+    });
   },
 };

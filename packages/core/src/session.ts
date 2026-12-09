@@ -10,7 +10,7 @@ export interface AuditSession {
   region: string;
   now: Date;
   /** Used only to compare against sub-account keys; never rendered. */
-  callerAccessKey: string;
+  matchesCallerAccessKey(accessKey: string): boolean;
   mock: boolean;
   config?: Partial<AuditConfig>;
   categories?: Category[];
@@ -30,7 +30,7 @@ export function createMockSession(options: { dir?: string } = {}): AuditSession 
     transport: new FixtureTransport(dir),
     region: meta.region,
     now: new Date(meta.now),
-    callerAccessKey: meta.callerAccessKey,
+    matchesCallerAccessKey: (k) => k === meta.callerAccessKey,
     mock: true,
   };
 }
@@ -40,6 +40,8 @@ export interface LiveSessionOptions {
   region?: string;
   fetch?: typeof fetch;
   objectStorage?: ObjectStorageReader;
+  attempts?: number;
+  retryDelayMs?: number;
 }
 
 /** Reads keys only from NCP_ACCESS_KEY / NCP_SECRET_KEY. */
@@ -48,16 +50,25 @@ export function createLiveSession(options: LiveSessionOptions = {}): AuditSessio
   const credentials = loadCredentials(env);
   const region = (options.region ?? env.NCP_REGION ?? 'KR').toUpperCase();
   return {
-    transport: new SignedHttpTransport({ credentials, region, fetch: options.fetch, objectStorage: options.objectStorage }),
+    transport: new SignedHttpTransport({
+      credentials,
+      region,
+      fetch: options.fetch,
+      objectStorage: options.objectStorage,
+      attempts: options.attempts,
+      retryDelayMs: options.retryDelayMs,
+    }),
     region,
     now: new Date(),
-    callerAccessKey: credentials.accessKey,
+    matchesCallerAccessKey: (k) => credentials.matchesAccessKey(k),
     mock: false,
   };
 }
 
 export function createSession(options: LiveSessionOptions & { mock?: boolean } = {}): AuditSession {
   const env = options.env ?? process.env;
-  if (options.mock || isMockEnabled(env)) return createMockSession();
+  if (options.mock === true) return createMockSession();
+  if (options.mock === false) return createLiveSession(options);
+  if (isMockEnabled(env)) return createMockSession();
   return createLiveSession(options);
 }

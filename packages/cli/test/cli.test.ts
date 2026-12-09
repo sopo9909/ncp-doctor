@@ -1,11 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { FixtureTransport, MOCK_FIXTURE_DIR, clearRegisteredSecrets } from '@ncp-doctor/core';
+import { FixtureTransport, MOCK_FIXTURE_DIR, clearRegisteredSecrets, type ObjectStorageReader } from '@ncp-doctor/core';
 import { run } from '../src/run.js';
 
 const ACCESS = 'LEAKCHECKACCESSKEY01';
 const SECRET = 'LEAKCHECKSECRETKEY01';
 
-async function cli(argv: string[], options: { env?: Record<string, string>; fetch?: typeof fetch } = {}) {
+async function cli(
+  argv: string[],
+  options: {
+    env?: Record<string, string>;
+    fetch?: typeof fetch;
+    objectStorage?: ObjectStorageReader;
+  } = {},
+) {
   let stdout = '';
   let stderr = '';
   const fixtures = new FixtureTransport(MOCK_FIXTURE_DIR);
@@ -14,11 +21,27 @@ async function cli(argv: string[], options: { env?: Record<string, string>; fetc
     stdout: (s) => (stdout += s),
     stderr: (s) => (stderr += s),
     fetch: options.fetch,
-    objectStorage: { listBuckets: () => fixtures.listBuckets(), getBucketAcl: (b) => fixtures.getBucketAcl(b) },
+    objectStorage: options.objectStorage ?? {
+      listBuckets: () => fixtures.listBuckets(),
+      getBucketAcl: (b) => fixtures.getBucketAcl(b),
+    },
+    retryDelayMs: 0,
   });
   clearRegisteredSecrets();
   return { code, stdout, stderr };
 }
+
+const failingFetch = (async () =>
+  new Response(JSON.stringify({ error: { message: 'unavailable' } }), { status: 500 })) as typeof fetch;
+
+const failingObjectStorage = {
+  listBuckets: async () => {
+    throw new Error('unavailable');
+  },
+  getBucketAcl: async () => {
+    throw new Error('unavailable');
+  },
+};
 
 describe('ncp-doctor audit', () => {
   it('prints a table and score with --mock', async () => {
@@ -62,6 +85,43 @@ describe('ncp-doctor audit', () => {
   it('rejects conflicting output flags', async () => {
     const { code } = await cli(['audit', '--mock', '--json', '--markdown']);
     expect(code).toBe(2);
+  });
+
+  it('exits 2 when every rule errors because the API is down', async () => {
+    const { code, stdout, stderr } = await cli(['audit', '--json'], {
+      env: { NCP_ACCESS_KEY: ACCESS, NCP_SECRET_KEY: SECRET },
+      fetch: failingFetch,
+      objectStorage: failingObjectStorage,
+    });
+    expect(code).toBe(2);
+    expect(stderr).toMatch(/점검을 완료하지 못했/);
+    expect(stderr).toMatch(/네트워크|API/);
+    const report = JSON.parse(stdout);
+    expect(report.score.overall).toBeNull();
+    expect(report.authFailed).toBe(false);
+  });
+
+  it('still writes a markdown report when the audit is unusable', async () => {
+    const { code, stdout, stderr } = await cli(['audit', '--markdown'], {
+      env: { NCP_ACCESS_KEY: ACCESS, NCP_SECRET_KEY: SECRET },
+      fetch: failingFetch,
+      objectStorage: failingObjectStorage,
+    });
+    expect(code).toBe(2);
+    expect(stderr).toMatch(/점검을 완료하지 못했/);
+    expect(stdout).toMatch(/^# ncp-doctor 점검 리포트/);
+    expect(stdout).toContain('점검하지 못한 규칙');
+  });
+
+  it('exits 2 rather than 1 when --fail-under is set but the audit is unusable', async () => {
+    const { code, stderr } = await cli(['audit', '--json', '--fail-under', '50'], {
+      env: { NCP_ACCESS_KEY: ACCESS, NCP_SECRET_KEY: SECRET },
+      fetch: failingFetch,
+      objectStorage: failingObjectStorage,
+    });
+    expect(code).toBe(2);
+    expect(stderr).toMatch(/점검을 완료하지 못했/);
+    expect(stderr).not.toMatch(/기준 50점보다 낮습니다/);
   });
 });
 

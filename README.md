@@ -68,9 +68,9 @@
 <details>
 <summary>직접 알려 주지 않는 NCP 항목은 이렇게 추정합니다</summary>
 
-- `root-key-usage`: 서브 계정 키 목록과 대조합니다. 목록 조회 권한이 없으면 건너뜁니다.
+- `root-key-usage`: 서브 계정 키 목록과 대조합니다. 목록을 끝까지 확인하지 못하면 메인 계정으로 단정하지 않습니다.
 - `stale-api-key`: 메인 계정 키 생성일은 API에 없어서 서브 계정 키만 봅니다.
-- `monitoring-disabled`: Cloud Insight에 CPU 지표가 하나도 없으면 꺼진 것으로 봅니다.
+- `monitoring-disabled` · `idle-server`: lookback보다 어린 서버는 건너뜁니다. 모니터링은 Cloud Insight에 CPU 지표가 하나도 없으면 꺼진 것으로 봅니다.
 
 </details>
 
@@ -124,7 +124,7 @@ npx ncp-doctor rules
 npx ncp-doctor mcp                    # stdio MCP
 ```
 
-종료 코드: `0` 정상 · `1` `--fail-under` 미달 · `2` 설정·권한·네트워크 오류.
+종료 코드: `0` 정상 · `1` `--fail-under` 미달 · `2` 설정·권한 오류, 또는 네트워크/API 실패로 통과·실패를 판정한 규칙이 없음.
 
 | 변수 | 의미 |
 | --- | --- |
@@ -134,15 +134,14 @@ npx ncp-doctor mcp                    # stdio MCP
 
 ### Cursor
 
-GUI Cursor는 셸 환경 변수를 거의 물려주지 않습니다. `envFile`로 `~/.ncp-doctor/.env`를 가리키세요. (`~/.cursor/mcp.json` 또는 프로젝트 `.cursor/mcp.json`)
+`ncp-doctor init`이 `~/.cursor/mcp.json`에 `ncp-doctor`를 넣습니다. 이미 있는 다른 MCP 서버는 유지합니다. 서버가 `~/.ncp-doctor/.env`를 스스로 읽습니다. `envFile`은 쓰지 않습니다.
 
 ```json
 {
   "mcpServers": {
     "ncp-doctor": {
       "command": "node",
-      "args": ["/ABS/PATH/ncp-doctor/packages/mcp/dist/index.js"],
-      "envFile": "/Users/YOU/.ncp-doctor/.env"
+      "args": ["/ABS/PATH/ncp-doctor/packages/mcp/dist/index.js"]
     }
   }
 }
@@ -150,43 +149,38 @@ GUI Cursor는 셸 환경 변수를 거의 물려주지 않습니다. `envFile`�
 
 이 저장소의 [`.cursor/mcp.json`](.cursor/mcp.json)은 목업용입니다. `npm run build` 뒤 MCP 패널에서 켜면 됩니다. 실계정은 `NCP_DOCTOR_MOCK`을 빼세요.
 
-계정 없이 시험: `"NCP_DOCTOR_MOCK": "1"`.
+계정 없이 시험: `"env": { "NCP_DOCTOR_MOCK": "1" }`.
 
 <details>
-<summary>Claude Desktop JSON · MCPB</summary>
+<summary>Claude Desktop JSON</summary>
 
 `~/Library/Application Support/Claude/claude_desktop_config.json`
+
+Cursor와 같은 JSON입니다. `node`로 띄운 MCP 프로세스가 `~/.ncp-doctor/.env`를 읽습니다. 키를 JSON에 넣지 마세요.
 
 ```json
 {
   "mcpServers": {
     "ncp-doctor": {
       "command": "node",
-      "args": ["/ABS/PATH/ncp-doctor/packages/mcp/dist/index.js"],
-      "env": {
-        "NCP_ACCESS_KEY": "",
-        "NCP_SECRET_KEY": "",
-        "NCP_REGION": "KR"
-      }
+      "args": ["/ABS/PATH/ncp-doctor/packages/mcp/dist/index.js"]
     }
   }
 }
 ```
 
-키를 JSON에 넣어야 한다면 그 파일을 백업·git에 올리지 마세요. MCPB(`mcpb/manifest.json`)는 키를 OS 키체인에 둡니다.
-
 </details>
 
-도구 `ncp_cost_summary` · `ncp_audit` · `ncp_explain_finding`, 리소스 `ncp-doctor://setup` · `rules` · `report/latest` · `finding/{id}`, 프롬프트 `audit-ncp-account` · `fix-critical-findings` · `explain-ncp-finding`. 도구는 `outputSchema` + `structuredContent`를 주고 `readOnlyHint: true`입니다. 레지스트리 메타데이터는 [`server.json`](server.json).
+도구 `ncp_cost_summary` · `ncp_audit` · `ncp_explain_finding`, 리소스 `ncp-doctor://setup` · `rules` · `report/latest` · `finding/{id}`, 프롬프트 `audit-ncp-account` · `fix-critical-findings` · `explain-ncp-finding`. 도구는 `outputSchema` + `structuredContent`를 주고 `readOnlyHint: true`입니다. [`server.json`](server.json)은 git clone 설치용입니다. npm·MCPB 번들은 아직 없습니다.
 
 ### GitHub Action → Slack
 
-[`.github/workflows/weekly-audit.yml`](.github/workflows/weekly-audit.yml)이 매주 월요일 09:00 KST에 점검하고, 마크다운을 Slack Incoming Webhook으로 보내며, Actions 요약·아티팩트로 남깁니다.
+[`.github/workflows/weekly-audit.yml`](.github/workflows/weekly-audit.yml)이 매주 월요일 09:00 KST에 점검하고, 마크다운을 Slack Incoming Webhook으로 보내며, Actions 요약·아티팩트로 남깁니다. composite action이 저장소를 직접 빌드합니다.
 
 Secrets: `NCP_ACCESS_KEY`, `NCP_SECRET_KEY`, `SLACK_WEBHOOK_URL`.
 
 ```yaml
-- uses: sopo9909/ncp-doctor@v0
+- uses: sopo9909/ncp-doctor@main
   with:
     ncp-access-key: ${{ secrets.NCP_ACCESS_KEY }}
     ncp-secret-key: ${{ secrets.NCP_SECRET_KEY }}
@@ -194,7 +188,7 @@ Secrets: `NCP_ACCESS_KEY`, `NCP_SECRET_KEY`, `SLACK_WEBHOOK_URL`.
     fail-under: 60
 ```
 
-직접 보내기: `SLACK_WEBHOOK_URL=… npx ncp-doctor slack report.md`. Slack 마크다운 블록 한도(12,000자)를 넘으면 앞부분만 보내고 전체 리포트 링크를 붙입니다.
+직접 보내기: `SLACK_WEBHOOK_URL=… node packages/cli/dist/index.js slack report.md`. Incoming Webhook은 `text`만 보냅니다(`markdown` 블록은 웹훅에서 실패합니다). 40,000자를 넘으면 앞부분만 남기고 전체 리포트 링크를 붙입니다.
 
 ## 칼은 들지 않습니다
 

@@ -18,4 +18,32 @@ describe('root-key-usage', () => {
     const findings = await rootKeyUsage.check(ruleContext());
     expect(JSON.stringify(findings)).not.toContain('MOCKROOTACCESSKEY000');
   });
+
+  it('does not treat a failed key list as proof of a main-account key', async () => {
+    await expect(
+      rootKeyUsage.check(
+        ruleContext({
+          overrides: {
+            'subaccount/access-keys#subAccountId=11111111-aaaa-bbbb-cccc-000000000001': {
+              $error: { status: 500, message: 'keys timeout' },
+            },
+          },
+        }),
+      ),
+    ).rejects.toThrow(/keys timeout/);
+  });
+
+  it('passes when a later sub-account list still matches the caller', async () => {
+    const findings = await rootKeyUsage.check(
+      ruleContext({
+        callerAccessKey: 'ncp_iam_MOCKAUDITORNEW01',
+        overrides: {
+          'subaccount/access-keys#subAccountId=11111111-aaaa-bbbb-cccc-000000000001': {
+            $error: { status: 500, message: 'keys timeout' },
+          },
+        },
+      }),
+    );
+    expect(findings).toEqual([]);
+  });
 });

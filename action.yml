@@ -28,9 +28,9 @@ inputs:
     required: false
     default: 'false'
   command:
-    description: How to invoke the CLI. Defaults to the published npm package.
+    description: Optional CLI override. Leave empty to run the action-built packages/cli/dist/index.js.
     required: false
-    default: npx --yes ncp-doctor@latest
+    default: ''
 
 outputs:
   report-path:
@@ -43,6 +43,16 @@ outputs:
 runs:
   using: composite
   steps:
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: 22
+
+    - name: Build ncp-doctor
+      shell: bash
+      working-directory: ${{ github.action_path }}
+      run: npm ci && npm run build
+
     - name: Run ncp-doctor audit
       id: audit
       shell: bash
@@ -52,32 +62,50 @@ runs:
         NCP_REGION: ${{ inputs.region }}
         NCP_DOCTOR_MOCK: ${{ inputs.mock == 'true' && '1' || '' }}
         FAIL_UNDER: ${{ inputs.fail-under }}
-        CLI: ${{ inputs.command }}
+        CLI_OVERRIDE: ${{ inputs.command }}
       run: |
         set +e
         report="${RUNNER_TEMP}/ncp-doctor-report.md"
         args=(audit --markdown)
         if [ -n "$FAIL_UNDER" ]; then args+=(--fail-under "$FAIL_UNDER"); fi
-        $CLI "${args[@]}" > "$report"
+        if [ -n "$CLI_OVERRIDE" ]; then
+          $CLI_OVERRIDE "${args[@]}" > "$report"
+        else
+          node "${{ github.action_path }}/packages/cli/dist/index.js" "${args[@]}" > "$report"
+        fi
         code=$?
         set -e
         echo "report-path=$report" >> "$GITHUB_OUTPUT"
         echo "exit-code=$code" >> "$GITHUB_OUTPUT"
         if [ -s "$report" ]; then cat "$report" >> "$GITHUB_STEP_SUMMARY"; fi
-        if [ "$code" -ge 2 ]; then
-          echo "::error::ncp-doctor audit failed (exit $code)"
-          exit "$code"
-        fi
 
     - name: Send report to Slack
       if: inputs.slack-webhook-url != '' && steps.audit.outputs.report-path != ''
       shell: bash
       env:
         SLACK_WEBHOOK_URL: ${{ inputs.slack-webhook-url }}
-        CLI: ${{ inputs.command }}
+        CLI_OVERRIDE: ${{ inputs.command }}
         REPORT: ${{ steps.audit.outputs.report-path }}
         RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-      run: $CLI slack "$REPORT" --report-url "$RUN_URL"
+      run: |
+        if [ ! -s "$REPORT" ]; then
+          echo "Slack 전송을 건너뜁니다. 리포트가 비어 있습니다."
+          exit 0
+        fi
+        if [ -n "$CLI_OVERRIDE" ]; then
+          $CLI_OVERRIDE slack "$REPORT" --report-url "$RUN_URL"
+        else
+          node "${{ github.action_path }}/packages/cli/dist/index.js" slack "$REPORT" --report-url "$RUN_URL"
+        fi
+
+    - name: Fail on audit error
+      if: steps.audit.outputs.exit-code != '0' && steps.audit.outputs.exit-code != '1'
+      shell: bash
+      env:
+        CODE: ${{ steps.audit.outputs.exit-code }}
+      run: |
+        echo "::error::ncp-doctor audit failed (exit ${CODE:-unknown})"
+        exit "${CODE:-2}"
 
     - name: Enforce fail-under
       if: steps.audit.outputs.exit-code == '1'

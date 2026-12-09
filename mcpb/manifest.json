@@ -2,7 +2,7 @@
   "mcpb_version": "0.3",
   "name": "ncp-doctor",
   "version": "0.1.0",
-  "description": "Read-only Naver Cloud Platform cost and security audit",
+  "description": "Incomplete MCPB stub — not a published bundle. Clone the repo, build, then use the Cursor node path from `ncp-doctor init`. Do not npx ncp-doctor-mcp.",
   "author": {
     "name": "sopo9909",
     "url": "https://github.com/sopo9909/ncp-doctor"
@@ -14,15 +14,10 @@
   },
   "server": {
     "type": "node",
-    "entry_point": "server/index.js",
+    "entry_point": "packages/mcp/dist/index.js",
     "mcp_config": {
-      "command": "npx",
-      "args": ["-y", "ncp-doctor-mcp"],
-      "env": {
-        "NCP_ACCESS_KEY": "${user_config.ncp_access_key}",
-        "NCP_SECRET_KEY": "${user_config.ncp_secret_key}",
-        "NCP_REGION": "${user_config.ncp_region}"
-      }
+      "command": "node",
+      "args": ["packages/mcp/dist/index.js"]
     }
   },
   "user_config": {

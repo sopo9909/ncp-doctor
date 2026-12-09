@@ -86,4 +86,36 @@ describe('ncp-doctor MCP server', () => {
     expect(text(result)).toContain('NCP_ACCESS_KEY');
     await c.close();
   });
+
+  it('marks ncp_audit as an error when every rule fails to evaluate', async () => {
+    const failingFetch = (async () => {
+      throw new Error('network down');
+    }) as typeof fetch;
+    const server = createServer({
+      env: { NCP_ACCESS_KEY: 'TESTACCESSKEY000001', NCP_SECRET_KEY: 'TESTSECRETKEY000001' },
+      fetch: failingFetch,
+      retryDelayMs: 0,
+    });
+    const [ct, st] = InMemoryTransport.createLinkedPair();
+    const c = new Client({ name: 'test', version: '0.0.0' });
+    await Promise.all([server.connect(st), c.connect(ct)]);
+    const result = (await c.callTool({
+      name: 'ncp_audit',
+      arguments: { rules: ['cost-spike'] },
+    })) as TextResult;
+    expect(result.isError).toBe(true);
+    expect(text(result)).toMatch(/점검을 완료하지 못했/);
+    expect(structured(result)).toMatchObject({ score: { overall: null } });
+    await c.close();
+  });
+
+  it('does not reuse a mock lastReport when explaining a live finding', async () => {
+    await client.callTool({ name: 'ncp_audit', arguments: { mock: true } });
+    const result = (await client.callTool({
+      name: 'ncp_explain_finding',
+      arguments: { id: 'public-bucket/public-assets', mock: false },
+    })) as TextResult;
+    expect(result.isError).toBe(true);
+    expect(text(result)).not.toContain('public-assets');
+  });
 });

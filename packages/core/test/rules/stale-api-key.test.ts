@@ -20,4 +20,18 @@ describe('stale-api-key', () => {
     expect(text).not.toContain('ncp_iam_MOCKDEPLOYOLD0001');
     expect(text).toContain('ncp_****0001');
   });
+
+  it('keeps a stale-key finding when a later sub-account key list fails', async () => {
+    const findings = await staleApiKey.check(
+      ruleContext({
+        overrides: {
+          'subaccount/access-keys#subAccountId=11111111-aaaa-bbbb-cccc-000000000002': {
+            $error: { status: 500, message: 'keys timeout' },
+          },
+        },
+      }),
+    );
+    expect(findings).toHaveLength(1);
+    expect(findings[0]!.resourceId).toBe('deploy-bot:ncp_****0001');
+  });
 });

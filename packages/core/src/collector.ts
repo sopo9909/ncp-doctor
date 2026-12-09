@@ -85,6 +85,7 @@ export type MetricPoint = [timestamp: number, value: number];
 
 const PAGE_SIZE = 1000;
 const SERVER_VPC_PRODUCT = 'System/Server(VPC)';
+const SERVER_VPC_NAMES = new Set(['System/Server(VPC)', 'Server(VPC)']);
 
 /** Fetches and caches the read-only data rules need, so each API is called at most once per audit. */
 export class NcpCollector {
@@ -92,7 +93,7 @@ export class NcpCollector {
 
   constructor(
     private readonly transport: Transport,
-    private readonly options: { region: string; now: Date },
+    private readonly options: { region: string; now: Date; maxPages?: number },
   ) {}
 
   servers(): Promise<ServerInstance[]> {
@@ -116,15 +117,15 @@ export class NcpCollector {
   }
 
   acgRules(accessControlGroupNo: string): Promise<AccessControlGroupRule[]> {
-    return this.cached(`acgRules:${accessControlGroupNo}`, async () => {
-      const res = await this.transport.request<Record<string, any>>({
-        service: 'vserver',
-        method: 'GET',
-        path: '/vserver/v2/getAccessControlGroupRuleList',
-        query: { regionCode: this.options.region, accessControlGroupNo },
-      });
-      return (res.getAccessControlGroupRuleListResponse?.accessControlGroupRuleList ?? []) as AccessControlGroupRule[];
-    });
+    return this.cached(`acgRules:${accessControlGroupNo}`, () =>
+      this.paginate<AccessControlGroupRule>(
+        'vserver',
+        '/vserver/v2/getAccessControlGroupRuleList',
+        'getAccessControlGroupRuleListResponse',
+        'accessControlGroupRuleList',
+        { regionCode: this.options.region, accessControlGroupNo },
+      ),
+    );
   }
 
   productCosts(startMonth: string, endMonth: string): Promise<ProductDemandCost[]> {
@@ -142,7 +143,7 @@ export class NcpCollector {
   /** Average-CPU datapoints for the lookback window; an empty array means Cloud Insight has no data. */
   cpuSeries(serverInstanceNo: string, lookbackDays: number): Promise<MetricPoint[]> {
     return this.cached(`cpu:${serverInstanceNo}:${lookbackDays}`, async () => {
-      const cwKey = await this.serverCwKey();
+      const product = await this.serverCwProduct();
       const timeEnd = this.options.now.getTime();
       const res = await this.transport.request<unknown>({
         service: 'cloudinsight',
@@ -151,8 +152,8 @@ export class NcpCollector {
         body: {
           timeStart: timeEnd - lookbackDays * 86_400_000,
           timeEnd,
-          cw_key: cwKey,
-          productName: SERVER_VPC_PRODUCT,
+          cw_key: product.cw_key,
+          productName: product.prodName,
           metric: 'avg_cpu_used_rto',
           interval: lookbackDays > 1 ? 'Min30' : 'Min5',
           aggregation: 'AVG',
@@ -160,17 +161,20 @@ export class NcpCollector {
           dimensions: { instanceNo: serverInstanceNo },
         },
       });
-      const points = Array.isArray(res) ? res : ((res as { data?: unknown[] } | null)?.data ?? []);
-      return points
-        .filter((p): p is [number, number] => Array.isArray(p) && p.length >= 2 && Number.isFinite(Number(p[1])))
-        .map(([t, v]) => [Number(t), Number(v)] as MetricPoint);
+      const series = metricPoints(res);
+      if (series.length === 0) return series;
+      const max = Math.max(...series.map(([, v]) => v));
+      if (max > 1) return series;
+      return series.map(([t, v]) => [t, v * 100] as MetricPoint);
     });
   }
 
   subAccounts(): Promise<SubAccount[]> {
     return this.cached('subAccounts', async () => {
       const items: SubAccount[] = [];
-      for (let page = 0; page < 1000; page++) {
+      const maxPages = this.options.maxPages ?? 1000;
+      let hasNext = false;
+      for (let page = 0; page < maxPages; page++) {
         const res = await this.transport.request<{ items?: SubAccount[]; hasNext?: boolean }>({
           service: 'subaccount',
           method: 'GET',
@@ -178,7 +182,11 @@ export class NcpCollector {
           query: { page, size: 100 },
         });
         items.push(...(res.items ?? []));
-        if (!res.hasNext) break;
+        hasNext = Boolean(res.hasNext);
+        if (!hasNext) break;
+      }
+      if (hasNext) {
+        throw new NcpApiError(500, '페이지 한도에 도달했지만 전체 목록을 가져오지 못했습니다.');
       }
       return items;
     });
@@ -203,16 +211,19 @@ export class NcpCollector {
     return this.cached(`acl:${bucket}`, () => this.transport.getBucketAcl(bucket));
   }
 
-  private serverCwKey(): Promise<string> {
+  private serverCwProduct(): Promise<{ cw_key: string; prodName: string }> {
     return this.cached('cwKey', async () => {
-      const list = await this.transport.request<Array<{ cw_key: string; prodName: string }>>({
-        service: 'cloudinsight',
-        method: 'GET',
-        path: '/cw_fea/real/cw/api/schema/system/list',
-      });
-      const entry = (Array.isArray(list) ? list : []).find((s) => s.prodName === SERVER_VPC_PRODUCT);
+      const list = schemaEntries(
+        await this.transport.request<unknown>({
+          service: 'cloudinsight',
+          method: 'GET',
+          path: '/cw_fea/real/cw/api/schema/system/list',
+        }),
+      );
+      const entry =
+        list.find((s) => s.prodName === SERVER_VPC_PRODUCT) ?? list.find((s) => SERVER_VPC_NAMES.has(s.prodName));
       if (!entry) throw new NcpApiError(404, `Cloud Insight에서 ${SERVER_VPC_PRODUCT} cw_key를 찾지 못했습니다.`);
-      return entry.cw_key;
+      return { cw_key: entry.cw_key, prodName: entry.prodName };
     });
   }
 
@@ -230,7 +241,9 @@ export class NcpCollector {
     query: Record<string, QueryValue>,
   ): Promise<T[]> {
     const items: T[] = [];
-    for (let pageNo = 1; pageNo < 1000; pageNo++) {
+    const maxPages = this.options.maxPages ?? 1000;
+    let total = 0;
+    for (let pageNo = 1; pageNo <= maxPages; pageNo++) {
       const res = await this.transport.request<Record<string, any>>({
         service,
         method: 'GET',
@@ -240,8 +253,11 @@ export class NcpCollector {
       const body = res[responseField] ?? {};
       const page = (body[listField] ?? []) as T[];
       items.push(...page);
-      const total = Number(body.totalRows ?? items.length);
+      total = Number(body.totalRows ?? items.length);
       if (page.length === 0 || items.length >= total) break;
+    }
+    if (items.length < total) {
+      throw new NcpApiError(500, '페이지 한도에 도달했지만 전체 목록을 가져오지 못했습니다.');
     }
     return items;
   }
@@ -254,4 +270,39 @@ export class NcpCollector {
     }
     return this.memo.get(key) as Promise<T>;
   }
+}
+
+/** QueryData is a tuple array; some envelopes wrap it as `{ data }` or `{ dps }`. */
+function metricPoints(res: unknown): MetricPoint[] {
+  return flattenMetricPayload(res)
+    .filter((p): p is [number, number] => Array.isArray(p) && p.length >= 2 && Number.isFinite(Number(p[1])))
+    .map(([t, v]) => [Number(t), Number(v)] as MetricPoint);
+}
+
+function flattenMetricPayload(res: unknown): unknown[] {
+  if (Array.isArray(res)) {
+    const first = res[0];
+    if (first && typeof first === 'object' && !Array.isArray(first) && 'dps' in first) {
+      return (res as { dps?: unknown }[]).flatMap((row) => flattenMetricPayload(row.dps));
+    }
+    return res;
+  }
+  if (res && typeof res === 'object') {
+    const rec = res as Record<string, unknown>;
+    if ('data' in rec) return flattenMetricPayload(rec.data);
+    if ('dps' in rec) return flattenMetricPayload(rec.dps);
+  }
+  return [];
+}
+
+function schemaEntries(raw: unknown): Array<{ cw_key: string; prodName: string }> {
+  const list = Array.isArray(raw)
+    ? raw
+    : raw && typeof raw === 'object' && Array.isArray((raw as { data?: unknown }).data)
+      ? (raw as { data: unknown[] }).data
+      : [];
+  return list.filter(
+    (s): s is { cw_key: string; prodName: string } =>
+      Boolean(s && typeof s === 'object' && typeof (s as { cw_key?: unknown }).cw_key === 'string'),
+  );
 }

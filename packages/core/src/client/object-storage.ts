@@ -1,6 +1,6 @@
 import { GetBucketAclCommand, ListBucketsCommand, S3Client } from '@aws-sdk/client-s3';
 import type { Credentials } from '../credentials.js';
-import { safeErrorMessage } from '../redact.js';
+import { registerSecret, safeErrorMessage } from '../redact.js';
 import { NcpApiError, NcpPermissionError } from './errors.js';
 import type { BucketAcl, BucketSummary, ObjectStorageReader } from './transport.js';
 
@@ -14,13 +14,17 @@ const ENDPOINTS: Record<string, { endpoint: string; region: string }> = {
 };
 
 export function objectStorageEndpoint(region: string) {
-  return ENDPOINTS[region.toUpperCase()] ?? ENDPOINTS.KR!;
+  const mapped = ENDPOINTS[region.toUpperCase()];
+  if (!mapped) throw new Error(`알 수 없는 Object Storage 리전: ${region}`);
+  return mapped;
 }
 
 export class S3ObjectStorageReader implements ObjectStorageReader {
   private readonly client: S3Client;
+  private readonly credentials: Credentials;
 
   constructor(credentials: Credentials, region: string) {
+    this.credentials = credentials;
     const target = objectStorageEndpoint(region);
     this.client = new S3Client({
       endpoint: target.endpoint,
@@ -51,6 +55,8 @@ export class S3ObjectStorageReader implements ObjectStorageReader {
     try {
       return await fn();
     } catch (error) {
+      registerSecret(this.credentials.accessKey);
+      registerSecret(this.credentials.secretKey);
       const meta = (error as { $metadata?: { httpStatusCode?: number }; name?: string }) ?? {};
       const status = meta.$metadata?.httpStatusCode ?? 0;
       const message = `Object Storage: ${safeErrorMessage(error)}`;

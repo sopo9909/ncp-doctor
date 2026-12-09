@@ -4,27 +4,26 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { clearRegisteredSecrets, createMockSession, runAudit, toMarkdown } from '@ncp-doctor/core';
 import { run } from '../src/run.js';
-import { buildSlackPayload, SLACK_MARKDOWN_LIMIT } from '../src/slack.js';
+import { buildSlackPayload, SLACK_TEXT_LIMIT } from '../src/slack.js';
 
 const WEBHOOK = 'https://hooks.slack.com/services/T000/B000/SECRETWEBHOOKTOKEN';
 
 describe('buildSlackPayload', () => {
-  it('wraps the markdown report in a markdown block with a score fallback text', async () => {
+  it('puts the report in text (Incoming Webhooks reject markdown blocks)', async () => {
     const md = toMarkdown(await runAudit(createMockSession()));
     const payload = buildSlackPayload(md, { reportUrl: 'https://github.com/o/r/actions/runs/1' });
-    expect(payload.text).toBe('ncp-doctor 점검 결과: 37/100 (F)');
-    expect(payload.blocks).toHaveLength(1);
-    expect(payload.blocks[0]!.type).toBe('markdown');
-    expect(payload.blocks[0]!.text).toContain('acg-open-admin-port');
-    expect(payload.blocks[0]!.text).toContain('[전체 리포트 보기](https://github.com/o/r/actions/runs/1)');
+    expect(payload).not.toHaveProperty('blocks');
+    expect(payload.text).toContain('ncp-doctor 점검 결과: 37/100 (F)');
+    expect(payload.text).toContain('acg-open-admin-port');
+    expect(payload.text).toContain('https://github.com/o/r/actions/runs/1');
   });
 
-  it('stays under the Slack markdown limit', () => {
-    const huge = Array.from({ length: 2000 }, (_, i) => `| row ${i} | ${'x'.repeat(20)} |`).join('\n');
+  it('stays under the Slack text limit', () => {
+    const huge = Array.from({ length: 3000 }, (_, i) => `| row ${i} | ${'x'.repeat(20)} |`).join('\n');
     const payload = buildSlackPayload(huge, { reportUrl: 'https://example.com/run' });
-    expect(payload.blocks[0]!.text.length).toBeLessThanOrEqual(SLACK_MARKDOWN_LIMIT);
-    expect(payload.blocks[0]!.text).toContain('일부만 표시');
-    expect(payload.blocks[0]!.text).toContain('https://example.com/run');
+    expect(payload.text.length).toBeLessThanOrEqual(SLACK_TEXT_LIMIT);
+    expect(payload.text).toContain('일부만 표시');
+    expect(payload.text).toContain('https://example.com/run');
   });
 });
 
@@ -54,7 +53,10 @@ describe('ncp-doctor slack', () => {
     expect(code).toBe(0);
     expect(calls).toHaveLength(1);
     expect(calls[0]!.url).toBe(WEBHOOK);
-    expect(JSON.parse(calls[0]!.body).text).toBe('ncp-doctor 점검 결과: 80/100 (B)');
+    const posted = JSON.parse(calls[0]!.body) as { text: string; blocks?: unknown };
+    expect(posted.blocks).toBeUndefined();
+    expect(posted.text).toContain('ncp-doctor 점검 결과: 80/100 (B)');
+    expect(posted.text).toContain('# ncp-doctor 점검 리포트');
   });
 
   it('requires a hooks.slack.com URL', async () => {

@@ -35,7 +35,7 @@ export interface RuleContext {
   config: AuditConfig;
   now: Date;
   region: string;
-  callerAccessKey: string;
+  matchesCallerAccessKey(accessKey: string): boolean;
 }
 
 export interface Rule extends RuleMeta {

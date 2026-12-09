@@ -28,6 +28,31 @@ describe('acg-open-admin-port', () => {
     expect(findings.some((f) => f.resourceId.startsWith('101:'))).toBe(false);
   });
 
+  it('ignores inbound UDP 22 even when open to 0.0.0.0/0', async () => {
+    const findings = await acgOpenAdminPort.check(
+      ruleContext({
+        overrides: {
+          'vserver/getAccessControlGroupRuleList#accessControlGroupNo=101': {
+            getAccessControlGroupRuleListResponse: {
+              totalRows: 1,
+              accessControlGroupRuleList: [
+                {
+                  accessControlGroupNo: '101',
+                  protocolType: { code: 'UDP' },
+                  ipBlock: '0.0.0.0/0',
+                  portRange: '22',
+                  accessControlGroupRuleType: { code: 'INBND' },
+                },
+              ],
+            },
+          },
+        },
+      }),
+    );
+    expect(findings.map((f) => f.resourceId).sort()).toEqual(['102:22:22', '102:3000-4000:3389']);
+    expect(findings.every((f) => f.details?.protocol === 'TCP')).toBe(true);
+  });
+
   it('treats ::/0 as open to the world', async () => {
     const findings = await acgOpenAdminPort.check(
       ruleContext({
@@ -50,5 +75,35 @@ describe('acg-open-admin-port', () => {
       }),
     );
     expect(findings.map((f) => f.resourceId)).toContain('101:3389:3389');
+  });
+
+  it('keeps open-port findings when another ACG rule list fails', async () => {
+    const findings = await acgOpenAdminPort.check(
+      ruleContext({
+        overrides: {
+          'vserver/getAccessControlGroupRuleList#accessControlGroupNo=101': {
+            $error: { status: 500, message: 'acg timeout' },
+          },
+        },
+      }),
+    );
+    expect(findings.map((f) => f.resourceId).sort()).toEqual(['102:22:22', '102:3000-4000:3389']);
+  });
+
+  it('rethrows the first ACG error when nothing was found', async () => {
+    await expect(
+      acgOpenAdminPort.check(
+        ruleContext({
+          overrides: {
+            'vserver/getAccessControlGroupRuleList#accessControlGroupNo=101': {
+              $error: { status: 500, message: 'acg timeout' },
+            },
+            'vserver/getAccessControlGroupRuleList#accessControlGroupNo=102': {
+              $error: { status: 500, message: 'acg timeout' },
+            },
+          },
+        }),
+      ),
+    ).rejects.toThrow(/acg timeout/);
   });
 });

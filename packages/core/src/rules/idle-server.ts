@@ -1,6 +1,6 @@
-import type { FindingInput, Rule } from '../types.js';
-import { mapLimit, round } from '../util.js';
-import { isRunning } from './helpers.js';
+import type { Rule } from '../types.js';
+import { ageInDays, parseNcpDate, round } from '../util.js';
+import { isRunning, keepGoing } from './helpers.js';
 
 export const idleServer: Rule = {
   id: 'idle-server',
@@ -14,18 +14,21 @@ export const idleServer: Rule = {
   async check(ctx) {
     const servers = (await ctx.collector.servers()).filter(isRunning);
     const lookback = ctx.config.metricLookbackDays;
-    const findings = await mapLimit(servers, 5, async (server): Promise<FindingInput | null> => {
+    return keepGoing(servers, async (server) => {
+      const created = parseNcpDate(server.createDate);
+      if (created && ageInDays(created, ctx.now) < lookback) return [];
       const points = await ctx.collector.cpuSeries(server.serverInstanceNo, lookback);
-      if (points.length === 0) return null;
+      if (points.length === 0) return [];
       const avg = points.reduce((sum, [, v]) => sum + v, 0) / points.length;
-      if (avg >= ctx.config.idleCpuPercent) return null;
-      return {
-        resourceId: server.serverInstanceNo,
-        resourceName: server.serverName,
-        message: `최근 ${lookback}일 평균 CPU ${round(avg)}% (기준 ${ctx.config.idleCpuPercent}% 미만)`,
-        details: { avgCpuPercent: round(avg, 2), lookbackDays: lookback, serverSpecCode: server.serverSpecCode },
-      };
+      if (avg >= ctx.config.idleCpuPercent) return [];
+      return [
+        {
+          resourceId: server.serverInstanceNo,
+          resourceName: server.serverName,
+          message: `최근 ${lookback}일 평균 CPU ${round(avg)}% (기준 ${ctx.config.idleCpuPercent}% 미만)`,
+          details: { avgCpuPercent: round(avg, 2), lookbackDays: lookback, serverSpecCode: server.serverSpecCode },
+        },
+      ];
     });
-    return findings.filter((f): f is FindingInput => f !== null);
   },
 };

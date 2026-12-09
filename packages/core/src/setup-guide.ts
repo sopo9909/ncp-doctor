@@ -14,17 +14,17 @@ export const SETUP_MARKDOWN = `# ncp-doctor 시작하기
    - Cloud Insight: 메트릭 조회
    - Sub Account: 서브 계정·Access Key 조회
    - Object Storage: 버킷 목록·ACL 조회
-3. Access Key를 발급합니다. 콘솔 경로: [인증키 관리](${AUTHKEY_CONSOLE_URL})
+3. **그 서브 계정**에서 Access Key를 발급합니다. 메인 계정 [인증키 관리](${AUTHKEY_CONSOLE_URL})는 쓰지 마세요.
 
 ## 2. 키 넣기
 
-터미널에서:
+저장소를 클론해 \`npm install && npm run build\` 한 뒤:
 
 \`\`\`bash
 npx ncp-doctor init
 \`\`\`
 
-\`~/.ncp-doctor/.env\`가 만들어집니다. 키를 넣고 저장하세요. **채팅·mcp.json·git에 키를 붙이지 마세요.**
+\`~/.ncp-doctor/.env\`와 \`~/.cursor/mcp.json\`이 만들어집니다. 키를 넣고 저장하세요. **채팅·mcp.json·git에 키를 붙이지 마세요.**
 
 ## 3. 확인
 

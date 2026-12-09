@@ -21,19 +21,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-
-      - name: Build ncp-doctor from this repository
-        run: npm ci && npm run build
-
       - name: Audit and report
         id: doctor
         uses: ./
         with:
-          command: node packages/cli/dist/index.js
           ncp-access-key: ${{ secrets.NCP_ACCESS_KEY }}
           ncp-secret-key: ${{ secrets.NCP_SECRET_KEY }}
           slack-webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}

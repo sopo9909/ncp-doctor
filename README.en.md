@@ -69,9 +69,9 @@ The bundled mock account yields 3 CRITICAL · 3 HIGH · 3 MEDIUM · 3 LOW. Dot c
 <details>
 <summary>Heuristic rules — NCP has no field for these</summary>
 
-- `root-key-usage` compares the caller with every sub-account key; skipped without Sub Account read.
+- `root-key-usage` compares the caller with every sub-account key. An incomplete key list is an error, not “main account”.
 - `stale-api-key` covers sub-account keys only (main-account key dates are not in the API).
-- `monitoring-disabled` treats “no CPU datapoints in Cloud Insight” as monitoring off.
+- `monitoring-disabled` and `idle-server` skip servers younger than the lookback window. Monitoring treats “no CPU datapoints” as off.
 
 </details>
 
@@ -123,7 +123,7 @@ npx ncp-doctor rules
 npx ncp-doctor mcp
 ```
 
-Exit codes: `0` ok · `1` below `--fail-under` · `2` config, permission, or network error.
+Exit codes: `0` ok · `1` below `--fail-under` · `2` config/permission error, or no pass/fail rules because of network/API failures.
 
 | Variable | Meaning |
 | --- | --- |
@@ -133,15 +133,14 @@ Exit codes: `0` ok · `1` below `--fail-under` · `2` config, permission, or net
 
 ### Cursor
 
-The GUI app rarely inherits your shell env. Point `envFile` at `~/.ncp-doctor/.env` (`~/.cursor/mcp.json` or `.cursor/mcp.json`).
+`ncp-doctor init` writes `ncp-doctor` into `~/.cursor/mcp.json` and keeps any other MCP servers. The server loads `~/.ncp-doctor/.env` itself. Do not use `envFile`.
 
 ```json
 {
   "mcpServers": {
     "ncp-doctor": {
       "command": "node",
-      "args": ["/ABS/PATH/ncp-doctor/packages/mcp/dist/index.js"],
-      "envFile": "/Users/YOU/.ncp-doctor/.env"
+      "args": ["/ABS/PATH/ncp-doctor/packages/mcp/dist/index.js"]
     }
   }
 }
@@ -149,43 +148,38 @@ The GUI app rarely inherits your shell env. Point `envFile` at `~/.ncp-doctor/.e
 
 This repo’s [`.cursor/mcp.json`](.cursor/mcp.json) is mock-mode. After `npm run build`, enable it in the MCP panel. Drop `NCP_DOCTOR_MOCK` for a live account.
 
-Try without an account: `"NCP_DOCTOR_MOCK": "1"`.
+Try without an account: `"env": { "NCP_DOCTOR_MOCK": "1" }`.
 
 <details>
-<summary>Claude Desktop JSON · MCPB</summary>
+<summary>Claude Desktop JSON</summary>
 
 `~/Library/Application Support/Claude/claude_desktop_config.json`
+
+Same JSON as Cursor. The `node` MCP process loads `~/.ncp-doctor/.env`. Do not put keys in JSON.
 
 ```json
 {
   "mcpServers": {
     "ncp-doctor": {
       "command": "node",
-      "args": ["/ABS/PATH/ncp-doctor/packages/mcp/dist/index.js"],
-      "env": {
-        "NCP_ACCESS_KEY": "",
-        "NCP_SECRET_KEY": "",
-        "NCP_REGION": "KR"
-      }
+      "args": ["/ABS/PATH/ncp-doctor/packages/mcp/dist/index.js"]
     }
   }
 }
 ```
 
-If keys must live in JSON, do not commit that file. The MCPB (`mcpb/manifest.json`) stores keys in the OS keychain.
-
 </details>
 
-Tools: `ncp_cost_summary`, `ncp_audit`, `ncp_explain_finding`. Resources: `ncp-doctor://setup`, `rules`, `report/latest`, `finding/{id}`. Prompts: `audit-ncp-account`, `fix-critical-findings`, `explain-ncp-finding`. Tools return `outputSchema` + `structuredContent` and are annotated `readOnlyHint: true`. Registry metadata: [`server.json`](server.json).
+Tools: `ncp_cost_summary`, `ncp_audit`, `ncp_explain_finding`. Resources: `ncp-doctor://setup`, `rules`, `report/latest`, `finding/{id}`. Prompts: `audit-ncp-account`, `fix-critical-findings`, `explain-ncp-finding`. Tools return `outputSchema` + `structuredContent` and are annotated `readOnlyHint: true`. [`server.json`](server.json) describes git-clone install; there is no npm package or MCPB bundle yet.
 
 ### GitHub Action → Slack
 
-[`.github/workflows/weekly-audit.yml`](.github/workflows/weekly-audit.yml) runs every Monday 09:00 KST, posts markdown to a Slack Incoming Webhook, and keeps the report in the job summary and as an artifact.
+[`.github/workflows/weekly-audit.yml`](.github/workflows/weekly-audit.yml) runs every Monday 09:00 KST, posts markdown to a Slack Incoming Webhook, and keeps the report in the job summary and as an artifact. The composite action builds this repository itself.
 
 Secrets: `NCP_ACCESS_KEY`, `NCP_SECRET_KEY`, `SLACK_WEBHOOK_URL`.
 
 ```yaml
-- uses: sopo9909/ncp-doctor@v0
+- uses: sopo9909/ncp-doctor@main
   with:
     ncp-access-key: ${{ secrets.NCP_ACCESS_KEY }}
     ncp-secret-key: ${{ secrets.NCP_SECRET_KEY }}
@@ -193,7 +187,7 @@ Secrets: `NCP_ACCESS_KEY`, `NCP_SECRET_KEY`, `SLACK_WEBHOOK_URL`.
     fail-under: 60
 ```
 
-By hand: `SLACK_WEBHOOK_URL=… npx ncp-doctor slack report.md`. Reports over Slack’s 12,000-character markdown-block limit are truncated, with a link to the full file.
+By hand: `SLACK_WEBHOOK_URL=… node packages/cli/dist/index.js slack report.md`. Incoming Webhooks get `text` only (`markdown` blocks fail on webhooks). Messages over 40,000 characters are truncated, with a link to the full file.
 
 ## Read-only by construction
 

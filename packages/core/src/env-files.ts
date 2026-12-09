@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { KEY_GUIDE_URL } from './setup-guide.js';
 
 export const USER_CONFIG_DIR = join(homedir(), '.ncp-doctor');
 export const USER_ENV_PATH = join(USER_CONFIG_DIR, '.env');
@@ -43,9 +44,8 @@ export function loadEnvFiles(env: Record<string, string | undefined> = process.e
 }
 
 export const ENV_FILE_TEMPLATE = `# ncp-doctor — 이 파일을 git에 커밋하지 마세요.
-# 키 발급: NCP 콘솔 → 마이페이지 → 인증키 관리
-# 권장: Sub Account의 읽기 전용 Access Key
-# 가이드: https://guide.ncloud-docs.com/docs/identity-access-login-subaccount
+# 점검 전용 서브 계정을 만들고, 그 계정의 Access Key만 쓰세요. 메인 계정 키는 쓰지 마세요.
+# 가이드: ${KEY_GUIDE_URL}
 
 NCP_ACCESS_KEY=
 NCP_SECRET_KEY=
