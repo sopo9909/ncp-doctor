@@ -80,6 +80,15 @@ export function createServer(options: ServerOptions = {}): McpServer {
       retryDelayMs: options.retryDelayMs,
     });
 
+  async function withSession<T>(input: { mock?: boolean; region?: string }, fn: (s: ReturnType<typeof session>) => Promise<T>): Promise<T> {
+    const s = session(input);
+    try {
+      return await fn(s);
+    } finally {
+      await s.transport.close?.();
+    }
+  }
+
   const requestedContext = (input: { mock?: boolean; region?: string }) => ({
     mock: input.mock ?? isMockEnabled(env),
     region: (input.region ?? env.NCP_REGION ?? 'KR').toUpperCase(),
@@ -246,7 +255,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
     },
     async (input) => {
       try {
-        const summary = await costSummary(session(input));
+        const summary = await withSession(input, (s) => costSummary(s));
         const text =
           `${summary.previousMonth} ${summary.totalPrevious.toLocaleString('ko-KR')}원 → ` +
           `${summary.currentMonth} ${summary.totalCurrent.toLocaleString('ko-KR')}원\n` +
@@ -275,22 +284,24 @@ export function createServer(options: ServerOptions = {}): McpServer {
     async (input, extra) => {
       try {
         const token = extra._meta?.progressToken;
-        const report = await runAudit(
-          {
-            ...session(input),
-            categories: input.category ? [input.category as Category] : undefined,
-            ruleIds: input.rules,
-          },
-          undefined,
-          {
-            onProgress: async (event) => {
-              if (token === undefined) return;
-              await extra.sendNotification({
-                method: 'notifications/progress',
-                params: { progressToken: token, progress: event.current, total: event.total, message: event.ruleId },
-              });
+        const report = await withSession(input, (s) =>
+          runAudit(
+            {
+              ...s,
+              categories: input.category ? [input.category as Category] : undefined,
+              ruleIds: input.rules,
             },
-          },
+            undefined,
+            {
+              onProgress: async (event) => {
+                if (token === undefined) return;
+                await extra.sendNotification({
+                  method: 'notifications/progress',
+                  params: { progressToken: token, progress: event.current, total: event.total, message: event.ruleId },
+                });
+              },
+            },
+          ),
         );
         lastReport = report;
         lastReportContext = { mock: report.mock, region: report.region };
@@ -348,7 +359,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
       try {
         let report: AuditReport | undefined = lastReportMatches(input) ? lastReport : undefined;
         if (input.id.includes('/') && !report?.results.some((r) => r.findings.some((f) => f.id === input.id))) {
-          report = await runAudit(session(input));
+          report = await withSession(input, (s) => runAudit(s));
           lastReport = report;
           lastReportContext = { mock: report.mock, region: report.region };
         }

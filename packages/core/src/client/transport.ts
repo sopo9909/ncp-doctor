@@ -19,6 +19,8 @@ export interface BucketAcl {
 export interface ObjectStorageReader {
   listBuckets(): Promise<BucketSummary[]>;
   getBucketAcl(bucket: string): Promise<BucketAcl>;
+  /** Release sockets so the CLI/Action process can exit after a live audit. */
+  close?(): void | Promise<void>;
 }
 
 export interface Transport extends ObjectStorageReader {

@@ -1,6 +1,6 @@
 {
   "name": "ncp-doctor-mcp",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "MCP server exposing read-only Naver Cloud Platform cost & security audits",
   "license": "MIT",
   "repository": {
@@ -45,7 +45,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
-    "@ncp-doctor/core": "0.1.0",
+    "@ncp-doctor/core": "0.1.1",
     "zod": "^4.6.7"
   }
 }

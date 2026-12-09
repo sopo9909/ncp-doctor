@@ -51,6 +51,10 @@ export class S3ObjectStorageReader implements ObjectStorageReader {
     };
   }
 
+  close(): void {
+    this.client.destroy();
+  }
+
   private async send<T>(fn: () => Promise<T>): Promise<T> {
     try {
       return await fn();

@@ -21,6 +21,7 @@ export interface SignedHttpTransportOptions {
 
 export class SignedHttpTransport implements Transport {
   private readonly credentials: Credentials;
+  private readonly region: string;
   private readonly fetchImpl: typeof fetch;
   private readonly clock: () => number;
   private readonly timeoutMs: number;
@@ -30,12 +31,13 @@ export class SignedHttpTransport implements Transport {
 
   constructor(options: SignedHttpTransportOptions) {
     this.credentials = options.credentials;
+    this.region = options.region.toUpperCase();
     this.fetchImpl = options.fetch ?? globalThis.fetch;
     this.clock = options.clock ?? Date.now;
     this.timeoutMs = options.timeoutMs ?? 30_000;
     this.attempts = Math.max(1, options.attempts ?? 3);
     this.retryDelayMs = options.retryDelayMs ?? 200;
-    this.objectStorage = options.objectStorage ?? new S3ObjectStorageReader(options.credentials, options.region);
+    this.objectStorage = options.objectStorage ?? new S3ObjectStorageReader(options.credentials, this.region);
   }
 
   async request<T = unknown>(req: NcpRequest): Promise<T> {
@@ -49,6 +51,7 @@ export class SignedHttpTransport implements Transport {
     for (let attempt = 1; attempt <= this.attempts; attempt++) {
       const headers: Record<string, string> = {
         Accept: 'application/json',
+        'x-ncp-region_code': this.region,
         ...signedHeaders({
           method: req.method,
           pathWithQuery,
@@ -99,6 +102,10 @@ export class SignedHttpTransport implements Transport {
 
   getBucketAcl(bucket: string): Promise<BucketAcl> {
     return this.objectStorage.getBucketAcl(bucket);
+  }
+
+  close(): void | Promise<void> {
+    return this.objectStorage.close?.();
   }
 
   private rememberSecrets(): void {

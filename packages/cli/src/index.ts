@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { loadEnvFiles } from '@ncp-doctor/core';
+import { loadEnvFiles, safeErrorMessage } from '@ncp-doctor/core';
 import { run } from './run.js';
 
 loadEnvFiles();
@@ -13,6 +13,10 @@ run(process.argv.slice(2), {
   stderr: (text) => process.stderr.write(text),
   color,
   progress,
-}).then((code) => {
-  process.exitCode = code;
-});
+}).then(
+  (code) => process.exit(code),
+  (error) => {
+    process.stderr.write(`ncp-doctor: ${safeErrorMessage(error)}\n`);
+    process.exit(2);
+  },
+);

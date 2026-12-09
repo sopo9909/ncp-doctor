@@ -179,7 +179,7 @@ Tools: `ncp_cost_summary`, `ncp_audit`, `ncp_explain_finding`. Resources: `ncp-d
 Secrets: `NCP_ACCESS_KEY`, `NCP_SECRET_KEY`, `SLACK_WEBHOOK_URL`.
 
 ```yaml
-- uses: sopo9909/ncp-doctor@main
+- uses: sopo9909/ncp-doctor@v0.1.1
   with:
     ncp-access-key: ${{ secrets.NCP_ACCESS_KEY }}
     ncp-secret-key: ${{ secrets.NCP_SECRET_KEY }}

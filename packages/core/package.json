@@ -1,6 +1,6 @@
 {
   "name": "@ncp-doctor/core",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Read-only Naver Cloud Platform API client and audit rules for ncp-doctor",
   "license": "MIT",
   "repository": {

@@ -85,6 +85,15 @@ export async function run(argv: string[], io: CliIo): Promise<number> {
       retryDelayMs: io.retryDelayMs,
     });
 
+  async function withSession<T>(opts: { mock?: boolean; region?: string }, fn: (session: ReturnType<typeof sessionFor>) => Promise<T>): Promise<T> {
+    const session = sessionFor(opts);
+    try {
+      return await fn(session);
+    } finally {
+      await session.transport.close?.();
+    }
+  }
+
   program
     .command('init')
     .description('~/.ncp-doctor/.env 와 ~/.cursor/mcp.json 을 만듭니다')
@@ -105,43 +114,44 @@ export async function run(argv: string[], io: CliIo): Promise<number> {
     .option('--fail-under <score>', '종합 점수가 이 값보다 낮으면 종료 코드 1', parseScore)
     .action(async (opts: AuditOptions) => {
       if (opts.json && opts.markdown) throw new UsageError('--json과 --markdown은 함께 쓸 수 없습니다.');
-      const session = sessionFor(opts);
-      const report = await runAudit(
-        { ...session, categories: opts.category ? [opts.category] : undefined, ruleIds: opts.rule },
-        undefined,
-        {
-          onProgress: io.progress
-            ? (event) => io.stderr(`\r점검 중 ${event.current}/${event.total}  ${event.ruleId}   `)
-            : undefined,
-        },
-      );
-      if (io.progress) io.stderr('\n');
-
-      if (opts.json) io.stdout(`${toJson(report)}\n`);
-      else if (opts.markdown) io.stdout(toMarkdown(report));
-      else io.stdout(renderTable(report, { color: io.color ?? false }));
-
-      if (report.authFailed) {
-        io.stderr(
-          'ncp-doctor: API 키가 거부되었습니다. 모든 규칙이 권한 부족으로 건너뛰어졌습니다. ' +
-            '서브 계정의 조회 권한과 NCP_ACCESS_KEY를 확인하세요. (`ncp-doctor init`)\n',
+      await withSession(opts, async (session) => {
+        const report = await runAudit(
+          { ...session, categories: opts.category ? [opts.category] : undefined, ruleIds: opts.rule },
+          undefined,
+          {
+            onProgress: io.progress
+              ? (event) => io.stderr(`\r점검 중 ${event.current}/${event.total}  ${event.ruleId}   `)
+              : undefined,
+          },
         );
-        exitCode = 2;
-        return;
-      }
+        if (io.progress) io.stderr('\n');
 
-      if (isUnusableReport(report.results)) {
-        io.stderr(
-          'ncp-doctor: 점검을 완료하지 못했습니다. 네트워크 또는 API 오류로 통과·실패를 판정한 규칙이 없습니다.\n',
-        );
-        exitCode = 2;
-        return;
-      }
+        if (opts.json) io.stdout(`${toJson(report)}\n`);
+        else if (opts.markdown) io.stdout(toMarkdown(report));
+        else io.stdout(renderTable(report, { color: io.color ?? false }));
 
-      if (opts.failUnder !== undefined && (report.score.overall ?? 0) < opts.failUnder) {
-        io.stderr(`종합 점수 ${report.score.overall ?? '-'}점이 기준 ${opts.failUnder}점보다 낮습니다.\n`);
-        exitCode = 1;
-      }
+        if (report.authFailed) {
+          io.stderr(
+            'ncp-doctor: API 키가 거부되었습니다. 모든 규칙이 권한 부족으로 건너뛰어졌습니다. ' +
+              '서브 계정의 조회 권한과 NCP_ACCESS_KEY를 확인하세요. (`ncp-doctor init`)\n',
+          );
+          exitCode = 2;
+          return;
+        }
+
+        if (isUnusableReport(report.results)) {
+          io.stderr(
+            'ncp-doctor: 점검을 완료하지 못했습니다. 네트워크 또는 API 오류로 통과·실패를 판정한 규칙이 없습니다.\n',
+          );
+          exitCode = 2;
+          return;
+        }
+
+        if (opts.failUnder !== undefined && (report.score.overall ?? 0) < opts.failUnder) {
+          io.stderr(`종합 점수 ${report.score.overall ?? '-'}점이 기준 ${opts.failUnder}점보다 낮습니다.\n`);
+          exitCode = 1;
+        }
+      });
     });
 
   program
@@ -151,7 +161,7 @@ export async function run(argv: string[], io: CliIo): Promise<number> {
     .option('--mock', '발견 사항 id를 목업 데이터에서 찾기')
     .option('--region <code>', 'NCP 리전 코드')
     .action(async (id: string, opts: { mock?: boolean; region?: string }) => {
-      const report = id.includes('/') ? await runAudit(sessionFor(opts)) : undefined;
+      const report = id.includes('/') ? await withSession(opts, (session) => runAudit(session)) : undefined;
       const text = explain(id, report);
       if (!text) throw new UsageError(`알 수 없는 id: ${id}\n사용 가능한 규칙: ${ALL_RULES.map((r) => r.id).join(', ')}`);
       io.stdout(`${text}\n`);

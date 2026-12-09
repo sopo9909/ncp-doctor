@@ -30,4 +30,9 @@ describe('S3ObjectStorageReader', () => {
   it('fails at construct time for an unknown region', () => {
     expect(() => new S3ObjectStorageReader(creds(), 'KRR')).toThrow(/알 수 없는 Object Storage 리전: KRR/);
   });
+
+  it('exposes close() so keep-alive sockets can be released', () => {
+    const reader = new S3ObjectStorageReader(creds(), 'KR');
+    expect(() => reader.close()).not.toThrow();
+  });
 });

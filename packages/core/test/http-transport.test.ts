@@ -40,6 +40,7 @@ describe('SignedHttpTransport', () => {
     const call = calls[0]!;
     expect(call.url).toBe('https://ncloud.apigw.ntruss.com/vserver/v2/getServerInstanceList?regionCode=KR&responseFormatType=json');
     const headers = new Headers(call.init.headers);
+    expect(headers.get('x-ncp-region_code')).toBe('KR');
     expect(headers.get('x-ncp-iam-access-key')).toBe('LIVEACCESSKEY0001');
     expect(headers.get('x-ncp-apigw-timestamp')).toBe('1733664000000');
     expect(headers.get('x-ncp-apigw-signature-v2')).toBe(
@@ -55,11 +56,12 @@ describe('SignedHttpTransport', () => {
 
   it('sends Cloud Insight queries as JSON POST bodies', async () => {
     const { fn, calls } = fakeFetch(() => json([]));
-    const transport = new SignedHttpTransport({ credentials: creds(), region: 'KR', fetch: fn });
+    const transport = new SignedHttpTransport({ credentials: creds(), region: 'SGN', fetch: fn });
     await transport.request({ service: 'cloudinsight', method: 'POST', path: '/cw_fea/real/cw/api/data/query', body: { metric: 'avg_cpu_used_rto' } });
     expect(calls[0]!.url).toBe('https://cw.apigw.ntruss.com/cw_fea/real/cw/api/data/query');
     expect(calls[0]!.init.method).toBe('POST');
     expect(calls[0]!.init.body).toBe('{"metric":"avg_cpu_used_rto"}');
+    expect(new Headers(calls[0]!.init.headers).get('x-ncp-region_code')).toBe('SGN');
   });
 
   it('refuses write operations before any network call', async () => {

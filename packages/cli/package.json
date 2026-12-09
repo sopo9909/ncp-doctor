@@ -1,6 +1,6 @@
 {
   "name": "ncp-doctor",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Read-only cost & security audit CLI for Naver Cloud Platform",
   "license": "MIT",
   "repository": {
@@ -31,10 +31,10 @@
     "mcp"
   ],
   "dependencies": {
-    "@ncp-doctor/core": "0.1.0",
+    "@ncp-doctor/core": "0.1.1",
     "cli-table3": "^0.6.5",
     "commander": "^15.1.0",
-    "ncp-doctor-mcp": "0.1.0",
+    "ncp-doctor-mcp": "0.1.1",
     "picocolors": "^1.1.1"
   }
 }

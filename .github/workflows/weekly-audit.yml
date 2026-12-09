@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Audit and report
         id: doctor
@@ -31,7 +31,7 @@ jobs:
           region: ${{ vars.NCP_REGION || 'KR' }}
           mock: ${{ github.event.inputs.mock || 'false' }}
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always() && steps.doctor.outputs.report-path != ''
         with:
           name: ncp-doctor-report

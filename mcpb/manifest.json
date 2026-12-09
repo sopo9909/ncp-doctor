@@ -1,7 +1,7 @@
 {
   "mcpb_version": "0.3",
   "name": "ncp-doctor",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Incomplete MCPB stub — not a published bundle. Clone the repo, build, then use the Cursor node path from `ncp-doctor init`. Do not npx ncp-doctor-mcp.",
   "author": {
     "name": "sopo9909",

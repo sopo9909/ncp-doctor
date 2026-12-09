@@ -180,7 +180,7 @@ Cursor와 같은 JSON입니다. `node`로 띄운 MCP 프로세스가 `~/.ncp-doc
 Secrets: `NCP_ACCESS_KEY`, `NCP_SECRET_KEY`, `SLACK_WEBHOOK_URL`.
 
 ```yaml
-- uses: sopo9909/ncp-doctor@main
+- uses: sopo9909/ncp-doctor@v0.1.1
   with:
     ncp-access-key: ${{ secrets.NCP_ACCESS_KEY }}
     ncp-secret-key: ${{ secrets.NCP_SECRET_KEY }}
